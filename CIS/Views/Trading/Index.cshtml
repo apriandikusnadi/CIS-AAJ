@@ -1,0 +1,300 @@
+﻿@section PageCss {
+
+    <!-- DataTables -->
+    <link rel="stylesheet" href="/plugins/datatables-bs4/css/dataTables.bootstrap4.min.css">
+    <link rel="stylesheet" href="/plugins/datatables-responsive/css/responsive.bootstrap4.min.css">
+    <link rel="stylesheet" href="/plugins/datatables-buttons/css/buttons.bootstrap4.min.css">
+
+    <!-- Select2 -->
+    <link rel="stylesheet" href="/plugins/select2/css/select2.min.css">
+
+    <!-- Sweetalert2 -->
+    <link rel="stylesheet" href="/plugins/sweetalert2/sweetalert2.min.css">
+
+
+    <style>
+        .table-danger {
+            background-color: red !important; /* warna merah solid */
+            color: black !important; /* teks putih biar kontras */
+        }
+
+        .required-star {
+            color: red;
+            margin-left: 4px;
+            font-weight: bold;
+        }
+
+    </style>
+
+}
+
+@section PageJs {
+
+    <!-- DataTables  & Plugins -->
+    <script src="/plugins/datatables/jquery.dataTables.min.js"></script>
+
+    <!-- JS-JS ini juga harus disertakan untuk memfungsikan tombol -->
+    <script src="/plugins/datatables-bs4/js/dataTables.bootstrap4.min.js"></script>
+    <script src="/plugins/datatables-responsive/js/dataTables.responsive.min.js"></script>
+    <script src="/plugins/datatables-responsive/js/responsive.bootstrap4.min.js"></script>
+
+    <!-- SweetAlert2 -->
+    <script src="/plugins/sweetalert2/sweetalert2.min.js"></script>
+
+    <script type="text/javascript">
+
+        $(document).ready(function () {
+            LoadTable();
+        })
+
+        function LoadTable() {
+            $('#table1').DataTable({
+                //"processing": true,
+                //"serverSide": true,
+                ajax: {
+                    url: '/api/Trading/GetList',
+                    dataSrc: ''
+                },
+                columns: [
+                    { data: "traderName" },
+                    { data: "location" },
+                    { data: "createdBy" },
+                    {
+                        data: "createdDate",
+                        render: function (data) {
+                            return data ? moment(data).format('YYYY/MMM/DD - HH:mm') : "";
+                        }
+                    },
+                    { data: 'modifiedBy' },
+                    {
+                        data: "modifiedDate",
+                        render: function (data) {
+                            return data ? moment(data).format('YYYY/MMM/DD - HH:mm') : "";
+                        }
+                    },
+                    {
+                        data: 'traderId',
+                        render: function (data) {
+                            return `
+                                <button class="btn btn-sm btn-primary" onclick="editTrader('${data}')">Edit</button>
+                                <button class="btn btn-sm btn-danger" onclick="deleteTrader('${data}')">Delete</button>
+                            `;
+                        }
+                    }
+                ]
+            });
+        }
+
+        // Add new Trader
+        function Add() {
+            $('#traderForm')[0].reset();
+            $('#Id').val('');
+            $('#mdlTraderLabel').text('Add Trader');
+            $('#mdlSave').modal('show');
+        }
+
+        // Save Trader (Add/Update)
+        function save() {
+            let id = $('#Id').val();
+            let dto = {
+                traderName: $('#txtTraderName').val().trim(),
+                location: $('#txtLocation').val().trim()
+            };
+
+            if (!dto.traderName) {
+                Swal.fire('Warning!', 'Trader Name is required.', 'warning');
+                return;
+            }
+
+            let url = id ? '/api/trading/' + id : '/api/trading';
+            let type = id ? 'PUT' : 'POST';
+            let successMessage = id ? 'Trader updated successfully.' : 'Trader added successfully.';
+
+            $.ajax({
+                url: url,
+                type: type,
+                contentType: 'application/json',
+                data: JSON.stringify(dto),
+                success: function (res) {
+                    if (res.success) {
+                        $('#mdlSave').modal('hide');
+                        Swal.fire('Success!', successMessage, 'success');
+                        $('#table1').DataTable().ajax.reload();
+                    } else {
+                        Swal.fire('Error!', res.message || 'Unexpected response format.', 'error');
+                    }
+                },
+                error: function (xhr) {
+                    Swal.fire('Error!', xhr.responseText || 'Failed to save trader.', 'error');
+                }
+            });
+        }
+
+        // Edit Trader
+        function editTrader(id) {
+            $.get('/api/trading/' + id, function (res) {
+                if (res.success) {
+                    let data = res.data;
+                    $('#Id').val(data.traderId);
+                    $('#txtTraderName').val(data.traderName);
+                    $('#txtLocation').val(data.location);
+                    $('#mdlTraderLabel').text('Edit Trader');
+                    $('#mdlSave').modal('show');
+                } else {
+                    Swal.fire('Error!', res.message, 'error');
+                }
+            });
+        }
+
+        // Delete Trader
+        function deleteTrader(id) {
+            Swal.fire({
+                title: 'Are you sure?',
+                text: "This action cannot be undone!",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Yes, delete it!'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    $.ajax({
+                        url: '/api/trading/' + id,
+                        type: 'DELETE',
+                        success: function (res) {
+                            if (res.success) {
+                                Swal.fire('Deleted!', res.message, 'success');
+                                $('#table1').DataTable().ajax.reload();
+                            } else {
+                                Swal.fire('Error!', res.message || 'Failed to delete trader.', 'error');
+                            }
+                        },
+                        error: function (xhr) {
+                            Swal.fire('Error!', xhr.responseText || 'Failed to delete trader.', 'error');
+                        }
+                    });
+                }
+            });
+        }
+
+    </script>
+
+}
+
+
+
+<section class="content-header">
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-md-12">
+                <h1 class="card-title">List of Trader</h1>
+            </div>
+        </div>
+    </div>
+
+</section>
+
+<section class="content">
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-12">
+                <div class="card card-warning card-outline">
+                    <div class="card-body">
+
+                        <div class="row">
+                            <div class="col-md-10">
+                                <button type="button" class="btn btn-success btn-sm" data-toggle="modal" onclick="Add()">
+                                    Add new Trader
+                                </button>
+
+                            </div>
+
+                            <br />
+                            <br />
+
+                        </div>
+
+                        <table id="table1" class="table table-bordered table-striped" style="width: 100%">
+                            <thead>
+                                <tr>
+                                    <th>
+                                        Trader Name
+                                    </th>
+                                    <th>
+                                        Location
+                                    </th>
+                                    <th>
+                                        Created By
+                                    </th>
+                                    <th>
+                                        Created Date
+                                    </th>
+                                    <th>
+                                        Modified By
+                                    </th>
+                                    <th>
+                                        Modified Date
+                                    </th>
+
+                                    <th>
+                                        Action
+                                    </th>
+                                </tr>
+                            </thead>
+
+                            <tbody></tbody>
+
+                        </table>
+
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Modal Add/Edit Buyer -->
+    <div class="modal fade" id="mdlSave" tabindex="-1" role="dialog" aria-labelledby="mdlTraderLabel" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="mdlTraderLabel">Add Trader</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span>&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <form id="traderForm">
+                        <div class="row">
+                            <div class="col-md-12">
+                                <input type="hidden" name="traderId" id="Id" value="" />
+                                <div class="form-group">
+                                    <label for="txtTraderName">Trader Name</label>
+                                    <input type="text" class="form-control" id="txtTraderName" placeholder="Enter Trader name" name="traderName" required />
+                                    <div class="invalid-feedback">
+                                        Trader name is required
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="txtLocation">
+                                        Location
+                                    </label>
+                                    <input type="text" class="form-control" id="txtLocation" placeholder="Display Name" name="location">
+                                </div>
+
+                            </div>
+
+                        </div>
+                    </form>
+
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-primary" onclick="save()">Save</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+</section>

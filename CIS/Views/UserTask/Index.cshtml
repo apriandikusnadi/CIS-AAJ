@@ -1,0 +1,1372 @@
+﻿@section PageCss {
+    <!-- DataTables -->
+    <link rel="stylesheet" href="/plugins/datatables-bs4/css/dataTables.bootstrap4.min.css">
+    <link rel="stylesheet" href="/plugins/datatables-responsive/css/responsive.bootstrap4.min.css">
+    <link rel="stylesheet" href="/plugins/datatables-buttons/css/buttons.bootstrap4.min.css">
+
+    <!-- Select2 -->
+    <link rel="stylesheet" href="/plugins/select2/css/select2.min.css">
+
+    <!-- Sweetalert2 -->
+    <link rel="stylesheet" href="/plugins/sweetalert2/sweetalert2.min.css">
+
+    <!-- Toastr -->
+    <link rel="stylesheet" href="/plugins/toastr/toastr.min.css">
+
+    <style>
+        .task-note-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 10px;
+            border: 1px solid #ced4da;
+            border-bottom: 0;
+            border-radius: .25rem .25rem 0 0;
+            background-color: #f8f9fa;
+        }
+
+        .task-note-toolbar .btn,
+        .task-note-toolbar select {
+            min-width: 44px;
+        }
+
+        .task-note-editor {
+            min-height: 260px;
+            padding: 12px;
+            border: 1px solid #ced4da;
+            border-radius: 0 0 .25rem .25rem;
+            background-color: #fff;
+            color: #212529;
+            overflow-y: auto;
+        }
+
+        .task-note-editor:focus {
+            outline: 0;
+            border-color: #80bdff;
+            box-shadow: 0 0 0 .2rem rgba(0,123,255,.25);
+        }
+
+        .task-status-cell {
+            display: block;
+            width: 100%;
+            padding: .4rem .5rem;
+            border-radius: .25rem;
+            font-weight: 600;
+            text-align: center;
+        }
+
+        .task-status-cell-primary {
+            background-color: #007bff;
+            color: #fff;
+        }
+
+        .task-status-cell-warning {
+            background-color: #ffc107;
+            color: #212529;
+        }
+
+        .task-status-cell-danger {
+            background-color: #dc3545;
+            color: #fff;
+        }
+
+        .task-status-cell-secondary {
+            background-color: #6c757d;
+            color: #fff;
+        }
+
+        .task-status-cell-success {
+            background-color: #28a745;
+            color: #fff;
+        }
+
+        .task-status-clickable {
+            cursor: pointer;
+        }
+
+        .task-status-note-panel {
+            border: 1px solid #dee2e6;
+            border-radius: .25rem;
+            background-color: #212529;
+            margin-bottom: 1rem;
+            color: #fff;
+        }
+
+        .task-status-note-header {
+            padding: .75rem 1rem;
+            font-weight: 600;
+            border-bottom: 1px solid #dee2e6;
+            background-color: #000;
+            color: #fff;
+        }
+
+        .task-status-note-header.warning {
+            background-color: #000;
+            color: #fff;
+        }
+
+        .task-status-note-header.danger {
+            background-color: #000;
+            color: #fff;
+        }
+
+        .task-status-note-body {
+            padding: 1rem;
+            white-space: pre-wrap;
+            word-break: break-word;
+            background-color: #212529;
+            color: #fff;
+        }
+    </style>
+}
+
+@section PageJs {
+
+    <!-- DataTables  & Plugins -->
+    <script src="/plugins/datatables/jquery.dataTables.js"></script>
+    <script src="/plugins/datatables-bs4/js/dataTables.bootstrap4.js"></script>
+    <script src="/plugins/datatables-responsive/js/dataTables.responsive.js"></script>
+    <script src="/plugins/datatables-responsive/js/responsive.bootstrap4.js"></script>
+
+    <!-- Select2 -->
+    <script src="/plugins/select2/js/select2.full.min.js"></script>
+
+    <!-- SweetAlert2 -->
+    <script src="/plugins/sweetalert2/sweetalert2.min.js"></script>
+
+    <!-- Toastr -->
+    <script src="/plugins/toastr/toastr.min.js"></script>
+
+    <!-- Moment.js for date formatting -->
+    <script src="/plugins/moment/moment.min.js"></script>
+
+    <script type="text/javascript">
+        let currentTaskId = null;
+        let currentTaskApvCode = null;
+        let taskProductTable = null;
+        let taskNoteAction = null;
+        let currentTaskRevisionSoId = null;
+        let taskRevisionDetails = [];
+        let taskRevisionEditingDetailKey = null;
+
+        toastr.options = {
+            "closeButton": true,
+            "progressBar": true,
+            "positionClass": "toast-top-right",
+            "timeOut": "2500"
+        };
+
+        $(document).ready(function () {
+            loadTaskTable();
+            initTaskRevisionSelect2();
+            initTaskNoteEditor();
+            loadTaskBuyerOptions();
+            loadTaskProductOptions();
+            renderTaskRevisionProductTable();
+
+            $('#mdlTask').on('hidden.bs.modal', function () {
+                currentTaskId = null;
+                currentTaskApvCode = null;
+                resetTaskModal();
+            });
+
+            $('#mdlTaskNote').on('hidden.bs.modal', function () {
+                $('#txtTaskNote').val('');
+                $('#txtTaskNoteEditor').html('');
+                taskNoteAction = null;
+            });
+
+            $('#mdlTaskRevision').on('hidden.bs.modal', function () {
+                currentTaskId = null;
+                currentTaskApvCode = null;
+                resetTaskRevisionModal();
+            });
+        });
+
+        function initTaskRevisionSelect2() {
+            $('#selTaskBuyer').select2({
+                placeholder: 'Select Buyer',
+                allowClear: true,
+                dropdownParent: $('#mdlTaskRevision')
+            });
+
+            $('#selTaskProd').select2({
+                placeholder: 'Select Product',
+                allowClear: true,
+                dropdownParent: $('#mdlTaskProd')
+            });
+        }
+
+        function initTaskNoteEditor() {
+            $('#txtTaskNoteEditor').on('input blur keyup paste', function () {
+                syncTaskNoteEditor();
+            });
+
+            $('#selTaskNoteFont').on('change', function () {
+                formatTaskNote('fontName', $(this).val());
+            });
+
+            $('#selTaskNoteSize').on('change', function () {
+                formatTaskNote('fontSize', $(this).val());
+            });
+        }
+
+        function formatTaskNote(command, value) {
+            const editor = document.getElementById('txtTaskNoteEditor');
+            if (!editor) {
+                return;
+            }
+
+            editor.focus();
+            document.execCommand(command, false, value || null);
+            syncTaskNoteEditor();
+        }
+
+        function syncTaskNoteEditor() {
+            $('#txtTaskNote').val($('#txtTaskNoteEditor').html().trim());
+        }
+
+        function loadTaskTable() {
+            $('#tblSO').DataTable({
+                ajax: {
+                    url: '/api/UserTask/GetList',
+                    dataSrc: ''
+                },
+                columns: [
+                    {
+                        data: 'taskDate',
+                        render: function (data, type) {
+                            if (!data) {
+                                return type === 'sort' ? '' : '';
+                            }
+
+                            return type === 'sort'
+                                ? data
+                                : moment(data).format('DD/MMM/YYYY HH:mm');
+                        }
+                    },
+                    {
+                        data: 'taskNo',
+                        render: function (data, type, row) {
+                            const taskNo = data || '-';
+                            return `<button type="button" class="btn btn-sm btn-primary" onclick="openTaskDetail('${row.taskId}')">${taskNo}</button>`;
+                        }
+                    },
+                    { data: 'submittedBy' },
+                    {
+                        data: 'submittedStatus',
+                        render: function (data, type, row) {
+                            const statusCode = (data || 'S').toUpperCase();
+                            const title = row.statusComment ? `title="${escapeHtml(row.statusComment)}"` : '';
+                            return `<button type="button" class="${getTaskStatusButtonClass(statusCode)}" ${title} onclick="openTaskApprovalHistory('${row.taskId}')">${getTaskStatusText(statusCode)}</button>`;
+                        }
+                    }
+                ],
+                destroy: true,
+                responsive: true,
+                order: [[0, 'desc']]
+            });
+        }
+
+        function getTaskStatusButtonClass(statusCode) {
+            switch ((statusCode || '').toUpperCase()) {
+                case 'A': return 'btn btn-sm btn-primary';
+                case 'R': return 'btn btn-sm btn-warning';
+                case 'C': return 'btn btn-sm btn-danger';
+                case 'D': return 'btn btn-sm btn-secondary';
+                default: return 'btn btn-sm btn-success';
+            }
+        }
+
+        function getTaskStatusText(statusCode) {
+            switch ((statusCode || '').toUpperCase()) {
+                case 'A': return 'Approved';
+                case 'R': return 'Revised';
+                case 'C': return 'Rejected';
+                case 'D': return 'Draft';
+                default: return 'Submitted';
+            }
+        }
+
+        function getTaskStatusCellClass(statusCode) {
+            switch ((statusCode || '').toUpperCase()) {
+                case 'A': return 'task-status-cell task-status-cell-primary';
+                case 'R': return 'task-status-cell task-status-cell-warning';
+                case 'C': return 'task-status-cell task-status-cell-danger';
+                case 'D': return 'task-status-cell task-status-cell-secondary';
+                default: return 'task-status-cell task-status-cell-success';
+            }
+        }
+
+        function renderTaskStatusNote(statusCode, note, containerId, headerId, bodyId) {
+            if (!note) {
+                $(containerId).addClass('d-none');
+                $(headerId).removeClass('warning danger').text('');
+                $(bodyId).html('');
+                return;
+            }
+
+            const normalizedStatus = (statusCode || '').toUpperCase();
+            const isRejected = normalizedStatus === 'C';
+
+            $(headerId)
+                .removeClass('warning danger')
+                .addClass(isRejected ? 'danger' : 'warning')
+                .text(isRejected ? 'Informasi Reject Terakhir' : 'Informasi Revisi Terakhir');
+
+            $(bodyId).html(note);
+            $(containerId).removeClass('d-none');
+        }
+
+        function escapeHtml(text) {
+            return $('<div />').text(text || '').html();
+        }
+
+        function resetTaskModal() {
+            $('#txtTaskDate').val('');
+            $('#txtTaskSoDate').val('');
+            $('#txtTaskSoNumber').val('');
+            $('#txtTaskRev').val('');
+            $('#txtTaskContNumber').val('');
+            $('#txtTaskBuyer').val('');
+            $('#taskStatusAlert').addClass('d-none').removeClass('alert-danger alert-warning').text('');
+            $('#taskStatusNotePanel').addClass('d-none');
+            $('#taskStatusNoteHeader').removeClass('warning danger').text('');
+            $('#taskStatusNoteBody').html('');
+
+            if ($.fn.DataTable.isDataTable('#tblTaskProd')) {
+                $('#tblTaskProd').DataTable().clear().destroy();
+            }
+
+            $('#tblTaskProd tbody').empty();
+        }
+
+        function resetTaskRevisionModal() {
+            currentTaskRevisionSoId = null;
+            taskRevisionEditingDetailKey = null;
+            taskRevisionDetails = [];
+            $('#TaskRevisionForm')[0].reset();
+            $('#selTaskBuyer').val(null).trigger('change');
+            $('#taskRevisionInfo').addClass('d-none').text('');
+            $('#taskRevisionNotePanel').addClass('d-none');
+            $('#taskRevisionNoteHeader').removeClass('warning danger').text('');
+            $('#taskRevisionNoteBody').html('');
+            renderTaskRevisionProductTable();
+        }
+
+        function openTaskDetail(taskId) {
+            $.ajax({
+                url: `/api/UserTask/GetDetail/${taskId}`,
+                type: 'GET',
+                success: function (res) {
+                    if (!res.success) {
+                        toastr.error(res.message || 'Gagal memuat task');
+                        return;
+                    }
+
+                    currentTaskId = res.data.taskId;
+                    currentTaskApvCode = (res.data.apvCode || '').toUpperCase();
+
+                    if (res.data.isRevisionTask === true) {
+                        openTaskRevisionDetail(res.data);
+                        return;
+                    }
+
+                    $('#txtTaskDate').val(res.data.taskDate ? moment(res.data.taskDate).format('DD/MMM/YYYY HH:mm') : '');
+                    $('#txtTaskSoDate').val(res.data.soDate ? moment(res.data.soDate).format('YYYY-MM-DD') : '');
+                    $('#txtTaskSoNumber').val(res.data.soNo || '');
+                    $('#txtTaskRev').val((res.data.revNo ?? 0).toString());
+                    $('#txtTaskContNumber').val(res.data.contNo || '');
+                    $('#txtTaskBuyer').val(res.data.buyerName || '');
+                    renderTaskStatusNote(res.data.latestStatusCode, res.data.latestStatusNote, '#taskStatusNotePanel', '#taskStatusNoteHeader', '#taskStatusNoteBody');
+
+                    if (currentTaskApvCode === 'C') {
+                        $('#taskStatusAlert')
+                            .removeClass('d-none alert-warning')
+                            .addClass('alert-danger')
+                            .text('Rejected');
+                    }
+
+                    renderTaskProductTable(res.data.details || []);
+                    $('#mdlTask').modal('show');
+                },
+                error: function (xhr) {
+                    toastr.error(xhr.responseJSON?.message || 'Gagal memuat task');
+                }
+            });
+        }
+
+        function renderTaskProductTable(data) {
+            taskProductTable = $('#tblTaskProd').DataTable({
+                data: data,
+                columns: [
+                    {
+                        data: null,
+                        render: function (row) {
+                            return `${row.productCode || ''}${row.productName ? ' - ' + row.productName : ''}`;
+                        }
+                    },
+                    { data: 'quantity' },
+                    { data: 'packing' },
+                    { data: 'stuffing' },
+                    { data: 'destination' },
+                    { data: 'specialCondition' },
+                    { data: 'note' }
+                ],
+                destroy: true,
+                paging: false,
+                searching: false,
+                info: false,
+                autoWidth: false,
+                responsive: true
+            });
+        }
+
+        function openTaskRevisionDetail(data) {
+            currentTaskRevisionSoId = data.soId;
+            $('#txtTaskRevisionSoDate').val(data.soDate ? moment(data.soDate).format('YYYY-MM-DD') : '');
+            $('#txtTaskRevisionSoNumber').val(data.soNo || '');
+            $('#txtTaskRevisionRev').val((data.revNo ?? 0).toString());
+            $('#txtTaskRevisionContNumber').val(data.contNo || '');
+            $('#selTaskBuyer').val(data.buyerId || null).trigger('change');
+            $('#taskRevisionInfo').removeClass('d-none').text('Status Revised. Silakan perbaiki data lalu Save SO atau Submit SO kembali.');
+            renderTaskStatusNote(data.latestStatusCode, data.latestStatusNote, '#taskRevisionNotePanel', '#taskRevisionNoteHeader', '#taskRevisionNoteBody');
+
+            taskRevisionDetails = (data.details || []).map(function (x) {
+                return {
+                    detailKey: x.soDtId || `tmp-${Date.now()}-${Math.floor(Math.random() * 99999)}`,
+                    soDtId: x.soDtId || null,
+                    productId: x.productId || null,
+                    productCode: x.productCode || '',
+                    productName: x.productName || '',
+                    quantity: x.quantity || '',
+                    packing: x.packing || '',
+                    stuffing: x.stuffing || '',
+                    destination: x.destination || '',
+                    specialCondition: x.specialCondition || '',
+                    note: x.note || '',
+                    isDeleted: false
+                };
+            });
+
+            renderTaskRevisionProductTable();
+            $('#mdlTaskRevision').modal('show');
+        }
+
+        function renderTaskRevisionProductTable() {
+            const rows = taskRevisionDetails.filter(x => !x.isDeleted);
+
+            $('#tblTaskRevisionProd').DataTable({
+                data: rows,
+                columns: [
+                    {
+                        data: null,
+                        render: function (d) {
+                            return `${d.productCode || ''}${d.productName ? ' - ' + d.productName : ''}`;
+                        }
+                    },
+                    { data: 'quantity' },
+                    { data: 'packing' },
+                    { data: 'stuffing' },
+                    {
+                        data: null,
+                        orderable: false,
+                        render: function (d) {
+                            return `
+                                <div class="btn-group btn-group-sm" role="group">
+                                    <button type="button" class="btn btn-primary" onclick="editTaskRevisionProd('${d.detailKey}')" title="Edit" style="padding: 4px 8px;"><i class="fa fa-edit"></i></button>
+                                    <button type="button" class="btn btn-danger" onclick="deleteTaskRevisionProd('${d.detailKey}')" title="Delete" style="padding: 4px 8px;"><i class="fa fa-trash"></i></button>
+                                    <button type="button" class="btn btn-warning" onclick="showTaskRevisionParam('${d.detailKey}')" title="View Product Parameters" style="padding: 4px 8px;"><i class="fa fa-list"></i></button>
+                                </div>
+                            `;
+                        }
+                    }
+                ],
+                destroy: true,
+                paging: false,
+                searching: false,
+                info: false,
+                autoWidth: false,
+                responsive: true
+            });
+        }
+
+        function loadTaskBuyerOptions() {
+            $.get('/api/SalesOrder/GetBuyers', function (data) {
+                let options = '<option></option>';
+                data.forEach(function (item) {
+                    options += `<option value="${item.buyerId}">${item.buyerName}</option>`;
+                });
+                $('#selTaskBuyer').html(options).trigger('change');
+            });
+        }
+
+        function loadTaskProductOptions() {
+            $.get('/api/SalesOrder/GetProducts', function (data) {
+                let options = '<option></option>';
+                data.forEach(function (item) {
+                    options += `<option value="${item.productId}">${item.productCode} - ${item.productName}</option>`;
+                });
+                $('#selTaskProd').html(options).trigger('change');
+            });
+        }
+
+        function openTaskRevisionProductModal() {
+            taskRevisionEditingDetailKey = null;
+            $('#hidTaskRevisionDetailKey').val('');
+            $('#selTaskProd').val(null).trigger('change');
+            $('#txtTaskProdQuantity').val('');
+            $('#txtTaskProdPacking').val('');
+            $('#txtTaskProdStuffing').val('');
+            $('#txtTaskProdDestination').val('');
+            $('#txtTaskProdSpecial').val('');
+            $('#txtTaskProdNote').val('');
+            $('#mdlTaskProdLabel').text('Insert Product Details');
+            $('#mdlTaskProd').modal('show');
+        }
+
+        function editTaskRevisionProd(detailKey) {
+            const row = taskRevisionDetails.find(x => x.detailKey === detailKey);
+            if (!row) {
+                return;
+            }
+
+            taskRevisionEditingDetailKey = detailKey;
+            $('#hidTaskRevisionDetailKey').val(detailKey);
+            $('#selTaskProd').val(row.productId).trigger('change');
+            $('#txtTaskProdQuantity').val(row.quantity);
+            $('#txtTaskProdPacking').val(row.packing);
+            $('#txtTaskProdStuffing').val(row.stuffing);
+            $('#txtTaskProdDestination').val(row.destination);
+            $('#txtTaskProdSpecial').val(row.specialCondition);
+            $('#txtTaskProdNote').val(row.note);
+            $('#mdlTaskProdLabel').text('Edit Product Details');
+            $('#mdlTaskProd').modal('show');
+        }
+
+        function setTaskRevisionParamModalTitle(productCode) {
+            const title = productCode ? `View Product Parameter - ${productCode}` : 'View Product Parameter';
+            $('#mdlTaskParamLabel').text(title);
+        }
+
+        function showTaskRevisionParam(detailKey) {
+            const row = taskRevisionDetails.find(x => x.detailKey === detailKey && !x.isDeleted);
+            if (!row || !row.productId) {
+                toastr.warning('Product tidak ditemukan');
+                return;
+            }
+
+            setTaskRevisionParamModalTitle(row.productCode || '');
+            loadTaskRevisionParamTable(row.productId);
+        }
+
+        function showTaskRevisionParamFromSelect() {
+            const productId = $('#selTaskProd').val();
+            if (!productId) {
+                toastr.warning('Pilih product terlebih dahulu');
+                return;
+            }
+
+            const productText = $('#selTaskProd option:selected').text() || '';
+            const selectedCode = productText.split(' - ')[0] || '';
+            setTaskRevisionParamModalTitle(selectedCode);
+            loadTaskRevisionParamTable(productId);
+        }
+
+        function loadTaskRevisionParamTable(productId) {
+            $.ajax({
+                url: '/api/SalesOrder/GetProductParameters/' + productId,
+                type: 'GET',
+                success: function (data) {
+                    if ($.fn.DataTable.isDataTable('#tblTaskParam')) {
+                        $('#tblTaskParam').DataTable().clear().destroy();
+                    }
+
+                    $('#tblTaskParam').DataTable({
+                        data: data || [],
+                        columns: [
+                            { data: 'paramName' },
+                            { data: 'methodName' },
+                            { data: 'unitName' },
+                            { data: 'specName' }
+                        ],
+                        destroy: true,
+                        paging: false,
+                        searching: false,
+                        info: false,
+                        responsive: true
+                    });
+
+                    $('#mdlTaskParam').modal('show');
+                },
+                error: function () {
+                    toastr.error('Gagal memuat parameter produk');
+                }
+            });
+        }
+
+        function saveTaskRevisionProd() {
+            const productId = $('#selTaskProd').val();
+            const quantity = $('#txtTaskProdQuantity').val().trim();
+            const packing = $('#txtTaskProdPacking').val().trim();
+            const stuffing = $('#txtTaskProdStuffing').val().trim();
+            const destination = $('#txtTaskProdDestination').val().trim();
+            const specialCondition = $('#txtTaskProdSpecial').val().trim();
+            const note = $('#txtTaskProdNote').val().trim();
+
+            if (!productId || !quantity || !packing || !stuffing) {
+                toastr.warning('Product, Quantity, Packing, Stuffing wajib diisi');
+                return;
+            }
+
+            const productText = $('#selTaskProd option:selected').text() || '';
+            const textParts = productText.split(' - ');
+            const productCode = textParts[0] || '';
+            const productName = textParts.length > 1 ? textParts.slice(1).join(' - ') : '';
+
+            if (taskRevisionEditingDetailKey) {
+                const existing = taskRevisionDetails.find(x => x.detailKey === taskRevisionEditingDetailKey);
+                if (existing) {
+                    existing.productId = productId;
+                    existing.productCode = productCode;
+                    existing.productName = productName;
+                    existing.quantity = quantity;
+                    existing.packing = packing;
+                    existing.stuffing = stuffing;
+                    existing.destination = destination;
+                    existing.specialCondition = specialCondition;
+                    existing.note = note;
+                    existing.isDeleted = false;
+                }
+            } else {
+                const detailKey = `tmp-${Date.now()}-${Math.floor(Math.random() * 99999)}`;
+                taskRevisionDetails.push({
+                    detailKey: detailKey,
+                    soDtId: null,
+                    productId: productId,
+                    productCode: productCode,
+                    productName: productName,
+                    quantity: quantity,
+                    packing: packing,
+                    stuffing: stuffing,
+                    destination: destination,
+                    specialCondition: specialCondition,
+                    note: note,
+                    isDeleted: false
+                });
+            }
+
+            renderTaskRevisionProductTable();
+            $('#mdlTaskProd').modal('hide');
+        }
+
+        function deleteTaskRevisionProd(detailKey) {
+            const row = taskRevisionDetails.find(x => x.detailKey === detailKey);
+            if (!row) {
+                return;
+            }
+
+            Swal.fire({
+                title: 'Delete Product Detail?',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Yes, delete',
+                cancelButtonText: 'Close'
+            }).then(function (result) {
+                if (!result.isConfirmed) {
+                    return;
+                }
+
+                if (row.soDtId) {
+                    row.isDeleted = true;
+                } else {
+                    taskRevisionDetails = taskRevisionDetails.filter(x => x.detailKey !== detailKey);
+                }
+
+                renderTaskRevisionProductTable();
+            });
+        }
+
+        function getTaskRevisionPayload() {
+            return {
+                soId: currentTaskRevisionSoId,
+                soDate: $('#txtTaskRevisionSoDate').val(),
+                soNumber: $('#txtTaskRevisionSoNumber').val().trim(),
+                revNo: parseInt($('#txtTaskRevisionRev').val(), 10) || 0,
+                contractNumber: $('#txtTaskRevisionContNumber').val().trim(),
+                buyerId: $('#selTaskBuyer').val(),
+                details: taskRevisionDetails.map(function (x) {
+                    return {
+                        soDtId: x.soDtId,
+                        productId: x.productId,
+                        quantity: x.quantity,
+                        packing: x.packing,
+                        stuffing: x.stuffing,
+                        destination: x.destination,
+                        specialCondition: x.specialCondition,
+                        note: x.note,
+                        isDeleted: x.isDeleted === true
+                    };
+                })
+            };
+        }
+
+        function validateTaskRevisionPayload(payload) {
+            if (!payload.soDate || !payload.soNumber || !payload.contractNumber || !payload.buyerId) {
+                toastr.warning('SO Date, SO Number, Contract Number, dan Buyer wajib diisi');
+                return false;
+            }
+
+            if (payload.details.filter(x => !x.isDeleted).length === 0) {
+                toastr.warning('Minimal 1 product detail harus ada');
+                return false;
+            }
+
+            return true;
+        }
+
+        function saveTaskRevisionSo() {
+            const payload = getTaskRevisionPayload();
+            if (!validateTaskRevisionPayload(payload)) {
+                return;
+            }
+
+            $.ajax({
+                url: '/api/SalesOrder/Save',
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify(payload),
+                success: function (res) {
+                    currentTaskRevisionSoId = res.soId || currentTaskRevisionSoId;
+                    toastr.success(res.message || 'Sales Order draft saved');
+                    refreshTaskPage();
+                },
+                error: function (xhr) {
+                    toastr.error(xhr.responseJSON?.message || 'Failed to save SO');
+                }
+            });
+        }
+
+        function submitTaskRevisionSo() {
+            const payload = getTaskRevisionPayload();
+            if (!validateTaskRevisionPayload(payload)) {
+                return;
+            }
+
+            $.get('/api/SalesOrder/GetSubmitOptions', function (res) {
+                if (!res.success) {
+                    toastr.error(res.message || 'Flow submit tidak ditemukan');
+                    return;
+                }
+
+                const proceedSubmit = function (selectedUserId) {
+                    Swal.fire({
+                        title: 'Apakah data akan disubmit?',
+                        text: 'Pastikan data yang diinput sudah benar.',
+                        icon: 'question',
+                        showCancelButton: true,
+                        confirmButtonText: 'Yes',
+                        cancelButtonText: 'No'
+                    }).then(function (result) {
+                        if (!result.isConfirmed) {
+                            return;
+                        }
+
+                        const submitPayload = {
+                            ...payload,
+                            flowHdId: res.flowHdId,
+                            selectedUserId: selectedUserId,
+                            sourceSoId: null
+                        };
+
+                        $.ajax({
+                            url: '/api/SalesOrder/Submit',
+                            type: 'POST',
+                            contentType: 'application/json',
+                            data: JSON.stringify(submitPayload),
+                            success: function (submitRes) {
+                                toastr.success(submitRes.message || 'Sales Order submitted');
+                                $('#mdlTaskRevision').modal('hide');
+                                refreshTaskPage();
+                            },
+                            error: function (xhr) {
+                                toastr.error(xhr.responseJSON?.message || 'Failed to submit SO');
+                            }
+                        });
+                    });
+                };
+
+                if (!res.users || res.users.length === 0) {
+                    toastr.error('User approver tidak ditemukan');
+                    return;
+                }
+
+                if (res.users.length === 1) {
+                    proceedSubmit(res.users[0].userId);
+                    return;
+                }
+
+                const inputOptions = {};
+                res.users.forEach(function (user) {
+                    inputOptions[user.userId] = user.displayName;
+                });
+
+                Swal.fire({
+                    title: 'Pilih User Approver',
+                    input: 'select',
+                    inputOptions: inputOptions,
+                    inputPlaceholder: 'Pilih user',
+                    showCancelButton: true,
+                    confirmButtonText: 'Ok',
+                    cancelButtonText: 'No',
+                    inputValidator: function (value) {
+                        if (!value) {
+                            return 'User approver wajib dipilih';
+                        }
+                    }
+                }).then(function (result) {
+                    if (!result.isConfirmed) {
+                        return;
+                    }
+
+                    proceedSubmit(result.value);
+                });
+            }).fail(function (xhr) {
+                toastr.error(xhr.responseJSON?.message || 'Flow submit tidak ditemukan');
+            });
+        }
+
+        function openTaskApprovalHistory(taskId) {
+            if (!taskId) {
+                toastr.warning('Task tidak ditemukan');
+                return;
+            }
+
+            $.ajax({
+                url: `/api/UserTask/GetApprovalHistory/${taskId}`,
+                type: 'GET',
+                success: function (data) {
+                    if ($.fn.DataTable.isDataTable('#tblTaskApvHistory')) {
+                        $('#tblTaskApvHistory').DataTable().clear().destroy();
+                    }
+
+                    $('#tblTaskApvHistory').DataTable({
+                        data: data || [],
+                        columns: [
+                            {
+                                data: 'status',
+                                render: function (data) {
+                                    const statusCode = (data || 'S').toUpperCase();
+                                    return `<span class="${getTaskStatusCellClass(statusCode)}">${getTaskStatusText(statusCode)}</span>`;
+                                }
+                            },
+                            { data: 'submittedBy' },
+                            { data: 'positionApv' },
+                            {
+                                data: 'submittedDate',
+                                render: function (data, type) {
+                                    if (!data) {
+                                        return type === 'sort' ? '' : '';
+                                    }
+
+                                    return type === 'sort'
+                                        ? data
+                                        : moment(data).format('DD/MMM/YYYY HH:mm');
+                                }
+                            },
+                            {
+                                data: 'information',
+                                render: function (data) {
+                                    if (data === 'Process All Approval Completed') {
+                                        return `<span class="badge badge-warning">${data}</span>`;
+                                    }
+
+                                    return data || '';
+                                }
+                            }
+                        ],
+                        order: [[3, 'asc']],
+                        destroy: true,
+                        paging: false,
+                        searching: false,
+                        info: false,
+                        responsive: true
+                    });
+
+                    $('#mdlTaskApprovalHistory').modal('show');
+                },
+                error: function (xhr) {
+                    toastr.error(xhr.responseJSON?.message || 'Gagal memuat approval history');
+                }
+            });
+        }
+
+        function approveTask() {
+            if (!currentTaskId) {
+                toastr.warning('Task tidak ditemukan');
+                return;
+            }
+
+            Swal.fire({
+                title: 'Approve task ini?',
+                text: 'Data approval akan disimpan.',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonText: 'Approve',
+                cancelButtonText: 'Close'
+            }).then(function (result) {
+                if (!result.isConfirmed) {
+                    return;
+                }
+
+                $.ajax({
+                    url: '/api/UserTask/Approve',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify({ taskId: currentTaskId }),
+                    success: function (res) {
+                        toastr.success(res.message || 'Task approved');
+                        $('#mdlTask').modal('hide');
+                        refreshTaskPage();
+                    },
+                    error: function (xhr) {
+                        toastr.error(xhr.responseJSON?.message || 'Approve task gagal');
+                    }
+                });
+            });
+        }
+
+        function openTaskNoteModal(action) {
+            if (!currentTaskId) {
+                toastr.warning('Task tidak ditemukan');
+                return;
+            }
+
+            taskNoteAction = action;
+            $('#txtTaskNote').val('');
+            $('#txtTaskNoteEditor').html('');
+            $('#selTaskNoteFont').val('Arial');
+            $('#selTaskNoteSize').val('3');
+            $('#mdlTaskNoteLabel').text(action === 'R' ? 'Revision Note' : 'Reject Note');
+            $('#btnSubmitTaskNote').text('Submit');
+            $('#mdlTaskNote').modal('show');
+        }
+
+        function submitTaskNote() {
+            if (!currentTaskId || !taskNoteAction) {
+                toastr.warning('Task action tidak valid');
+                return;
+            }
+
+            syncTaskNoteEditor();
+            const note = $('#txtTaskNote').val().trim();
+            if (!note) {
+                toastr.warning('Note wajib diisi');
+                return;
+            }
+
+            const actionUrl = taskNoteAction === 'R'
+                ? '/api/UserTask/Revise'
+                : '/api/UserTask/Reject';
+
+            $.ajax({
+                url: actionUrl,
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify({ taskId: currentTaskId, note: note }),
+                success: function (res) {
+                    toastr.success(res.message || 'Task berhasil diproses');
+                    $('#mdlTaskNote').modal('hide');
+                    $('#mdlTask').modal('hide');
+                    refreshTaskPage();
+                },
+                error: function (xhr) {
+                    toastr.error(xhr.responseJSON?.message || 'Task gagal diproses');
+                }
+            });
+        }
+
+        function refreshTaskPage() {
+            $('#tblSO').DataTable().ajax.reload(null, false);
+
+            if (typeof GetUserTaskCount === 'function') {
+                GetUserTaskCount();
+            }
+        }
+    </script>
+}
+
+<section class="content-header">
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-md-12">
+                <h1 class="card-title">List of Task</h1>
+            </div>
+        </div>
+    </div>
+</section>
+
+<div class="modal fade" id="mdlTask" tabindex="-1" role="dialog" aria-labelledby="mdlTaskLabel" aria-hidden="true" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog modal-xl" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="mdlTaskLabel">Task Detail</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span>&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div id="taskStatusAlert" class="alert d-none mb-3"></div>
+                <div id="taskStatusNotePanel" class="task-status-note-panel d-none">
+                    <div id="taskStatusNoteHeader" class="task-status-note-header"></div>
+                    <div id="taskStatusNoteBody" class="task-status-note-body"></div>
+                </div>
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label for="txtTaskDate">Task Date</label>
+                            <input type="text" class="form-control" id="txtTaskDate" readonly />
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label for="txtTaskSoDate">SO. Date</label>
+                            <input type="date" class="form-control" id="txtTaskSoDate" readonly />
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label for="txtTaskSoNumber">SO Number</label>
+                            <input type="text" class="form-control" id="txtTaskSoNumber" readonly />
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="form-group">
+                            <label for="txtTaskRev">Revision Number</label>
+                            <input type="text" class="form-control" id="txtTaskRev" readonly />
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label for="txtTaskBuyer">Buyer</label>
+                            <input type="text" class="form-control" id="txtTaskBuyer" readonly />
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="form-group">
+                            <label for="txtTaskContNumber">Contract Number</label>
+                            <input type="text" class="form-control" id="txtTaskContNumber" readonly />
+                        </div>
+                    </div>
+                </div>
+                <div class="card card-primary">
+                    <div class="card-header">
+                        <h4 class="card-title">Product Details</h4>
+                    </div>
+                    <div class="card-body">
+                        <table id="tblTaskProd" class="table table-bordered table-striped" style="width: 100%">
+                            <thead>
+                                <tr>
+                                    <th>Product Code</th>
+                                    <th>Quantity</th>
+                                    <th>Packing</th>
+                                    <th>Stuffing</th>
+                                    <th>Destination</th>
+                                    <th>Special Condition</th>
+                                    <th>Note</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-success" onclick="approveTask()">Approve</button>
+                <button type="button" class="btn btn-warning" onclick="openTaskNoteModal('R')">Revisi</button>
+                <button type="button" class="btn btn-danger" onclick="openTaskNoteModal('C')">Reject</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="mdlTaskRevision" tabindex="-1" role="dialog" aria-labelledby="mdlTaskRevisionLabel" aria-hidden="true" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog modal-xl" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="mdlTaskRevisionLabel">Sales Order Revision</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span>&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div id="taskRevisionInfo" class="alert alert-warning d-none"></div>
+                <div id="taskRevisionNotePanel" class="task-status-note-panel d-none">
+                    <div id="taskRevisionNoteHeader" class="task-status-note-header"></div>
+                    <div id="taskRevisionNoteBody" class="task-status-note-body"></div>
+                </div>
+                <form id="TaskRevisionForm" novalidate>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="txtTaskRevisionSoDate">SO. Date</label>
+                                <input type="date" class="form-control" id="txtTaskRevisionSoDate" required />
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label for="txtTaskRevisionSoNumber">SO Number</label>
+                                <input type="text" class="form-control" id="txtTaskRevisionSoNumber" placeholder="Enter SO Number" required />
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label for="txtTaskRevisionRev">Revision Number</label>
+                                <input type="text" class="form-control" id="txtTaskRevisionRev" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="txtTaskRevisionContNumber">Contract Number</label>
+                                <input type="text" class="form-control" id="txtTaskRevisionContNumber" placeholder="Enter Contract Number" required />
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="selTaskBuyer">Buyer</label>
+                                <select id="selTaskBuyer" class="form-control select2" style="width: 100%"></select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-4">
+                            <button type="button" class="btn btn-outline-info" onclick="openTaskRevisionProductModal()">Add Product Details</button>
+                        </div>
+                    </div>
+                    <br />
+                    <div class="card card-primary">
+                        <div class="card-header">
+                            <h4 class="card-title">Product Details</h4>
+                        </div>
+                        <div class="card-body">
+                            <table id="tblTaskRevisionProd" class="table table-bordered table-striped" style="width: 100%">
+                                <thead>
+                                    <tr>
+                                        <th>Product Code</th>
+                                        <th>Quantity</th>
+                                        <th>Packing</th>
+                                        <th>Stuffing</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" onclick="saveTaskRevisionSo()">Save SO</button>
+                <button type="button" class="btn btn-success" onclick="submitTaskRevisionSo()">Submit SO</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="mdlTaskProd" tabindex="-1" role="dialog" aria-labelledby="mdlTaskProdLabel" aria-hidden="true" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="mdlTaskProdLabel">Insert Product Details</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span>&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="hidTaskRevisionDetailKey" />
+                <div class="form-group">
+                    <label for="selTaskProd">Product</label>
+                    <div class="input-group">
+                        <select id="selTaskProd" class="form-control select2" style="width: 100%"></select>
+                        <div class="input-group-append">
+                            <button type="button" class="btn btn-success" style="min-width: 52px; height: 38px;" title="View Product Parameters" onclick="showTaskRevisionParamFromSelect()">
+                                <i class="fa fa-list"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="txtTaskProdQuantity">Quantity</label>
+                    <input type="text" class="form-control" id="txtTaskProdQuantity" placeholder="Enter Quantity" />
+                </div>
+                <div class="form-group">
+                    <label for="txtTaskProdPacking">Packing</label>
+                    <input type="text" class="form-control" id="txtTaskProdPacking" placeholder="Enter Packing" />
+                </div>
+                <div class="form-group">
+                    <label for="txtTaskProdStuffing">Stuffing</label>
+                    <input type="text" class="form-control" id="txtTaskProdStuffing" placeholder="Enter Stuffing" />
+                </div>
+                <div class="form-group">
+                    <label for="txtTaskProdDestination">Destination</label>
+                    <input type="text" class="form-control" id="txtTaskProdDestination" placeholder="Enter Destination" />
+                </div>
+                <div class="form-group">
+                    <label for="txtTaskProdSpecial">Special Condition</label>
+                    <textarea class="form-control" id="txtTaskProdSpecial" rows="2" placeholder="Enter Special Condition"></textarea>
+                </div>
+                <div class="form-group mb-0">
+                    <label for="txtTaskProdNote">Notes</label>
+                    <textarea class="form-control" id="txtTaskProdNote" rows="3" placeholder="Enter Notes"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" onclick="saveTaskRevisionProd()">Save Product</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="mdlTaskParam" tabindex="-1" role="dialog" aria-labelledby="mdlTaskParamLabel" aria-hidden="true" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="mdlTaskParamLabel">View Product Parameter</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span>&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-12">
+                        <table id="tblTaskParam" class="table table-bordered table-striped" style="width: 100%">
+                            <thead>
+                                <tr>
+                                    <th>Parameter</th>
+                                    <th>Method</th>
+                                    <th>Unit/UoM</th>
+                                    <th>Spec</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="mdlTaskNote" tabindex="-1" role="dialog" aria-labelledby="mdlTaskNoteLabel" aria-hidden="true" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog modal-xl" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="mdlTaskNoteLabel">Task Note</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span>&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group mb-0">
+                    <label for="txtTaskNoteEditor">Note</label>
+                    <div class="task-note-toolbar">
+                        <select id="selTaskNoteFont" class="form-control form-control-sm" style="max-width: 180px;">
+                            <option value="Arial">Arial</option>
+                            <option value="Calibri">Calibri</option>
+                            <option value="Times New Roman">Times New Roman</option>
+                            <option value="Courier New">Courier New</option>
+                        </select>
+                        <select id="selTaskNoteSize" class="form-control form-control-sm" style="max-width: 100px;">
+                            <option value="1">8pt</option>
+                            <option value="2">10pt</option>
+                            <option value="3" selected>12pt</option>
+                            <option value="4">14pt</option>
+                            <option value="5">18pt</option>
+                            <option value="6">24pt</option>
+                            <option value="7">32pt</option>
+                        </select>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="formatTaskNote('bold')"><i class="fa fa-bold"></i></button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="formatTaskNote('italic')"><i class="fa fa-italic"></i></button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="formatTaskNote('underline')"><i class="fa fa-underline"></i></button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="formatTaskNote('insertUnorderedList')"><i class="fa fa-list-ul"></i></button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="formatTaskNote('insertOrderedList')"><i class="fa fa-list-ol"></i></button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="formatTaskNote('justifyLeft')"><i class="fa fa-align-left"></i></button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="formatTaskNote('justifyCenter')"><i class="fa fa-align-center"></i></button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="formatTaskNote('justifyRight')"><i class="fa fa-align-right"></i></button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="formatTaskNote('undo')"><i class="fa fa-undo"></i></button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="formatTaskNote('redo')"><i class="fa fa-redo"></i></button>
+                    </div>
+                    <div id="txtTaskNoteEditor" class="task-note-editor" contenteditable="true"></div>
+                    <textarea class="form-control d-none" id="txtTaskNote"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" id="btnSubmitTaskNote" onclick="submitTaskNote()">Submit</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="mdlTaskApprovalHistory" tabindex="-1" role="dialog" aria-labelledby="mdlTaskApprovalHistoryLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="mdlTaskApprovalHistoryLabel">Approval Status History</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span>&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <table id="tblTaskApvHistory" class="table table-bordered table-striped" style="width: 100%">
+                    <thead>
+                        <tr>
+                            <th>Status</th>
+                            <th>Submitted By</th>
+                            <th>Position Approval</th>
+                            <th>Submitted Date</th>
+                            <th>Information</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<section class="content">
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-12">
+                <div class="card card-warning card-outline">
+                    <div class="card-body">
+                        <table id="tblSO" class="table table-bordered table-striped" style="width: 100%">
+                            <thead>
+                                <tr>
+                                    <th>Task Date</th>
+                                    <th>Task No.</th>
+                                    <th>Submitted By</th>
+                                    <th>Submitted Status</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>

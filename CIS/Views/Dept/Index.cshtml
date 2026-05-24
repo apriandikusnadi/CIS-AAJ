@@ -1,0 +1,360 @@
+﻿@section PageCss {
+    <!-- Toastr -->
+    <link rel="stylesheet" href="/plugins/toastr/toastr.min.css">
+
+    <!-- Sweetalert2 -->
+    <link rel="stylesheet" href="/plugins/sweetalert2/sweetalert2.min.css">
+
+    <!-- DataTables -->
+    <link rel="stylesheet" href="/plugins/datatables-bs4/css/dataTables.bootstrap4.min.css">
+    <link rel="stylesheet" href="/plugins/datatables-responsive/css/responsive.bootstrap4.min.css">
+    <link rel="stylesheet" href="/plugins/datatables-buttons/css/buttons.bootstrap4.min.css">
+
+}
+
+@section PageJs {
+    <!-- DataTables  & Plugins -->
+    <script src="/plugins/datatables/jquery.dataTables.min.js"></script>
+
+    <!-- JS-JS ini juga harus disertakan untuk memfungsikan tombol -->
+    <script src="/plugins/datatables-bs4/js/dataTables.bootstrap4.min.js"></script>
+    <script src="/plugins/datatables-responsive/js/dataTables.responsive.min.js"></script>
+    <script src="/plugins/datatables-responsive/js/responsive.bootstrap4.min.js"></script>
+
+    <!-- SweetAlert2 -->
+    <script src="/plugins/sweetalert2/sweetalert2.min.js"></script>
+
+    <!-- Toastr -->
+    <script src="/plugins/toastr/toastr.min.js"></script>
+
+    <script type="text/javascript">
+        var otable; 
+
+        $(document).ready(function () {
+            LoadTable();
+        })
+
+    
+        function LoadTable() {
+
+            $('#table1').DataTable({
+                ajax: {
+                    url: '/api/dept/GetAll',
+                    dataSrc: ''
+                },
+                destroy: true,
+                columns: [
+                    { data: 'deptName' },
+                    { data: "createdBy" },
+                    {
+                        data: "createdDate",
+                        render: function (data) {
+                            return data ? moment(data).format('YYYY/MMM/DD - HH:mm') : "";
+                        }
+                    },
+                    { data: "modifiedBy" },
+                    {
+                        data: "modifiedDate",
+                        render: function (data) {
+                            return data ? moment(data).format('YYYY/MMM/DD - HH:mm') : "";
+                        }
+                    },
+
+                    {
+                        data: 'deptId',
+                        render: function (data) {
+                            return `
+                                <button class="btn btn-warning btn-sm" onclick="editDept('${data}')">Edit</button>
+                                <button class="btn btn-danger btn-sm" onclick="deleteDept('${data}')">Delete</button>
+                            `;
+                        }
+                    }
+                ]
+            });
+
+        }
+
+        // Realtime validation
+        $('#deptName').on('input', function () {
+            if ($(this).val().trim() === '') {
+                $(this).addClass('is-invalid');
+            } else {
+                $(this).removeClass('is-invalid');
+            }
+        });
+
+
+        function deleteDept(id) {
+            Swal.fire({
+                title: 'Delete Department, Are you sure?',
+                text: "This department will be deleted permanently!",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Yes, delete it!'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    $.ajax({
+                        url: '/api/dept/delete/' + id,
+                        type: 'POST',
+                        success: function () {
+                            Swal.fire({
+                                icon: 'success',
+                                title: 'Deleted!',
+                                text: 'Department has been deleted.'
+                            });
+                            $('#table1').DataTable().ajax.reload();
+                        }
+                    });
+                }
+            });
+        }
+
+
+        function saveDept() {
+            var deptIdVal = $('#deptId').val();
+            var dept = {
+                DeptId: deptIdVal ? deptIdVal : null,   // null kalau kosong
+                DeptName: $('#deptName').val()
+            };
+
+            Swal.fire({
+                title: 'Save Department?',
+                text: "Data akan disimpan!",
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonText: 'Yes, Save it!',
+                cancelButtonText: 'Cancel'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    $.ajax({
+                        url: '/api/dept/Save',
+                        type: 'POST',
+                        contentType: 'application/json',
+                        data: JSON.stringify(dept),
+                        success: function () {
+                            Swal.fire('Saved!', 'Department berhasil disimpan.', 'success');
+                            $('#mdlSave').modal('hide');
+                            $('#table1').DataTable().ajax.reload();
+                        }
+                    });
+                }
+            });
+        }
+
+
+        function Add() {
+            $('#deptId').val('');
+            $('#deptName').val('');
+            $('#mdlDeptLabel').text('Add Department');
+            $('#mdlSave').modal('show');
+        }
+
+        function editDept(id) {
+            $.ajax({
+                url: '/api/dept/GetById/' + id,
+                type: 'GET',
+                success: function (data) {
+                    $('#mdlDeptLabel').text('Edit Department');
+                    $('#deptId').val(data.deptId);
+                    $('#deptName').val(data.deptName);
+                    $('#mdlSave').modal('show');
+                }
+            });
+        }
+
+
+        // function saveDept() {
+        //     let id = $('#deptId').val();
+        //     let name = $('#deptName').val();
+
+        //     if (!name) {
+        //         Swal.fire({
+        //             icon: 'warning',
+        //             title: 'Validation',
+        //             text: 'Department name is required!'
+        //         });
+        //         return;
+        //     }
+
+        //     if (id) {
+        //         // Edit
+        //         $.ajax({
+        //             url: '/api/dept/save' + id,
+        //             type: 'PUT',
+        //             contentType: 'application/json',
+        //             data: JSON.stringify({ deptName: name }),
+        //             success: function () {
+        //                 $('#mdlDept').modal('hide');
+        //                 Swal.fire({
+        //                     icon: 'success',
+        //                     title: 'Updated!',
+        //                     text: 'Department has been updated successfully.'
+        //                 });
+        //                 $('#table1').DataTable().ajax.reload();
+        //             }
+        //         });
+        //     } else {
+        //         // Add
+        //         $.ajax({
+        //             url: '/api/dept',
+        //             type: 'POST',
+        //             contentType: 'application/json',
+        //             data: JSON.stringify({ deptName: name }),
+        //             success: function () {
+        //                 $('#mdlDept').modal('hide');
+        //                 Swal.fire({
+        //                     icon: 'success',
+        //                     title: 'Added!',
+        //                     text: 'New department has been added.'
+        //                 });
+        //                 $('#table1').DataTable().ajax.reload();
+        //             }
+        //         });
+        //     }
+        // }
+
+        // function editDept(id) {
+        //     $.get('/api/dept/getbyid', function (data) {
+        //         let dept = data.find(d => d.deptId === id);
+        //         if (dept) {
+        //             $('#deptId').val(dept.deptId);
+        //             $('#deptName').val(dept.deptName);
+        //             $('#mdlDeptLabel').text('Edit Department');
+        //             $('#mdlDept').modal('show');
+        //         }
+        //     });
+        // }
+
+    </script>
+
+}
+
+<section class="content-header">
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-md-12">
+                <h1 class="card-title">List of Department</h1>
+            </div>
+        </div>
+    </div>
+
+</section>
+
+<section class="content">
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-12">
+                <div class="card card-warning card-outline">
+                    <div class="card-body">
+
+                        <div class="row">
+                            <div class="col-md-10">
+                                <button type="button" class="btn btn-success btn-sm" data-toggle="modal" onclick="Add()">
+                                    Add new Department
+                                </button>
+
+                            </div>
+
+                            <br />
+                            <br />
+
+                        </div>
+
+                        <table id="table1" class="table table-bordered table-striped" style="width: 100%">
+                            <thead>
+                                <tr>
+                                    <th>
+                                        Department
+                                    </th>
+                                    <th>
+                                        Created By
+                                    </th>
+                                    <th>
+                                        Created Date
+                                    </th>
+                                    <th>
+                                        Modified By
+                                    </th>
+                                    <th>
+                                        Modified Date
+                                    </th>
+
+                                    <th>
+                                        Action
+                                    </th>
+                                </tr>
+                            </thead>
+
+                            <tbody></tbody>
+
+                        </table>
+
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Modal Add/Edit Department -->
+    <div class="modal fade" id="mdlSave" tabindex="-1" role="dialog" aria-labelledby="mdlDeptLabel" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="mdlDeptLabel">Add Department</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span>&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="deptId" />
+                    <div class="form-group">
+                        <label for="deptName">Department Name</label>
+                        <input type="text" class="form-control" id="deptName" placeholder="Enter department name" required />
+                        <div class="invalid-feedback">
+                            Department name is required
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary" onclick="saveDept()">Save</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+@*     <div class="modal fade" id="mdlSave">
+        <div class="modal-dialog">
+            <form id="FormSave">
+                <div class="modal-content bg-secondary">
+                    <div class="modal-header">
+                        <h4 class="modal-title">Add/Edit Department</h4>
+                        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" name="deptId" id="id" />
+                        <div class="form-group">
+                            <label for="txtDeptName">Department Name</label>
+                            <input type="text" class="form-control" id="txtDeptName" placeholder="Department/Organization Name" name="deptName">
+
+                        </div>
+                    </div>
+                    <div class="modal-footer justify-content-between">
+                        <button type="button" class="btn btn-outline-light" data-dismiss="modal">Close</button>
+                        <button type="button" id="btnSave" class="btn btn-outline-light" onclick="return Save(); return false;">Save changes</button>
+                    </div>
+                </div>
+                <!-- /.modal-content -->
+            </form>
+        </div>
+        <!-- /.modal-dialog -->
+    </div>
+ *@    <!-- /.modal -->
+
+</section>

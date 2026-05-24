@@ -1,0 +1,1661 @@
+﻿@section PageCss {
+
+    <!-- DataTables -->
+    <link rel="stylesheet" href="/plugins/datatables-bs4/css/dataTables.bootstrap4.min.css">
+    <link rel="stylesheet" href="/plugins/datatables-responsive/css/responsive.bootstrap4.min.css">
+    <link rel="stylesheet" href="/plugins/datatables-buttons/css/buttons.bootstrap4.min.css">
+
+    <!-- daterange picker -->
+    <link rel="stylesheet" href="/plugins/daterangepicker/daterangepicker.css">
+
+    <!-- Tempusdominus Bootstrap 4  ini digunakan untuk Daterangepicker -->
+    <link rel="stylesheet" href="/plugins/tempusdominus-bootstrap-4/css/tempusdominus-bootstrap-4.min.css">
+
+    <!-- Select2 -->
+    <link rel="stylesheet" href="/plugins/select2/css/select2.min.css">
+
+    <!-- Sweetalert2 -->
+    <link rel="stylesheet" href="/plugins/sweetalert2/sweetalert2.min.css">
+
+    <!-- Toastr -->
+    <link rel="stylesheet" href="/plugins/toastr/toastr.min.css">
+
+
+    <style>
+        .table-rejected,
+        .table-rejected > td {
+            color: #dc3545 !important;
+            font-weight: 600;
+        }
+
+
+
+        .required-star {
+            color: red;
+            margin-left: 4px;
+            font-weight: bold;
+        }
+
+        /* Autofill: keep gray background and dark text for inputs in Sales Order modals */
+        #mdlSO .modal-content .form-control:-webkit-autofill,
+        #mdlSO .modal-content .form-control:-webkit-autofill:hover,
+        #mdlSO .modal-content .form-control:-webkit-autofill:focus,
+        #mdlSO .modal-content .form-control:-webkit-autofill:active,
+        #mdlProd .modal-content .form-control:-webkit-autofill,
+        #mdlProd .modal-content .form-control:-webkit-autofill:hover,
+        #mdlProd .modal-content .form-control:-webkit-autofill:focus,
+        #mdlProd .modal-content .form-control:-webkit-autofill:active {
+            -webkit-box-shadow: 0 0 0px 1000px #f0f2f5 inset !important;
+            box-shadow: 0 0 0px 1000px #f0f2f5 inset !important;
+            -webkit-text-fill-color: #000 !important;
+            color: #000 !important;
+            caret-color: #000 !important;
+            transition: background-color 5000s ease-in-out 0s !important;
+        }
+
+        /* Firefox autofill */
+        #mdlSO .modal-content .form-control:-moz-autofill,
+        #mdlProd .modal-content .form-control:-moz-autofill {
+            box-shadow: 0 0 0px 1000px #f0f2f5 inset !important;
+            background-color: #f0f2f5 !important;
+            color: #000 !important;
+            caret-color: #000 !important;
+        }
+
+        /* Keep Select2 aligned when used inside input-group */
+        #mdlProd .input-group .select2-container {
+            flex: 1 1 auto !important;
+            width: 1% !important;
+        }
+
+        #mdlProd .input-group .select2-selection--single {
+            height: 38px !important;
+            line-height: 38px !important;
+        }
+
+        #mdlProd .input-group .select2-selection__rendered {
+            line-height: 36px !important;
+        }
+
+        #mdlProd .input-group .select2-selection__arrow {
+            height: 36px !important;
+        }
+
+        .so-filter-panel {
+            max-width: 340px;
+            margin-top: 12px;
+        }
+
+        .so-status-cell {
+            display: inline-block;
+            min-width: 110px;
+            padding: .4rem .6rem;
+            border-radius: .25rem;
+            font-weight: 600;
+            text-align: center;
+        }
+
+        .so-status-cell-primary {
+            background-color: #007bff;
+            color: #fff;
+        }
+
+        .so-status-cell-warning {
+            background-color: #ffc107;
+            color: #212529;
+        }
+
+        .so-status-cell-danger {
+            background-color: #dc3545;
+            color: #fff;
+        }
+
+        .so-status-cell-secondary {
+            background-color: #6c757d;
+            color: #fff;
+        }
+
+        .so-status-cell-success {
+            background-color: #28a745;
+            color: #fff;
+        }
+
+    </style>
+
+}
+
+@section PageJs {
+
+    <!-- DataTables  & Plugins -->
+    <script src="/plugins/datatables/jquery.dataTables.js"></script>
+
+    <!-- JS-JS ini juga harus disertakan untuk memfungsikan tombol -->
+    <script src="/plugins/datatables-bs4/js/dataTables.bootstrap4.js"></script>
+    <script src="/plugins/datatables-responsive/js/dataTables.responsive.js"></script>
+    <script src="/plugins/datatables-responsive/js/responsive.bootstrap4.js"></script>
+
+    <!-- SweetAlert2 -->
+    <script src="/plugins/sweetalert2/sweetalert2.min.js"></script>
+
+    <!-- Select2 -->
+    <script src="/plugins/select2/js/select2.full.min.js"></script>
+
+    <!-- Toastr -->
+    <script src="/plugins/toastr/toastr.min.js"></script>
+
+    <!-- Moment.js for date formatting -->
+    <script src="/plugins/moment/moment.min.js"></script>
+
+    <!-- Date Range Picker -->
+    <script src="/plugins/daterangepicker/daterangepicker.js"></script>
+
+    <script type="text/javascript">
+        let currentSoId = null;
+        let tempDetails = [];
+        let editingDetailKey = null;
+        let currentRevisionId = null;
+        let activeRevisionContext = {
+            soNo: null,
+            productCode: null
+        };
+        let soModalSnapshot = null;
+        let isSoDirty = false;
+        let suppressSoClosePrompt = false;
+        let suppressSoDirtyTracking = false;
+        let soModalMode = 'add';
+        let sourceRevisionSoId = null;
+        let currentSoApvCode = null;
+        let soFilterStartDate = moment().subtract(1, 'year').startOf('day');
+        let soFilterEndDate = moment().endOf('day');
+
+        toastr.options = {
+            "closeButton": true,
+            "progressBar": true,
+            "positionClass": "toast-top-right",
+            "timeOut": "2500"
+        };
+
+        function setProdModalTitle(title) {
+            $('#mdlProd .modal-title').text(title || 'Insert Product Details');
+        }
+
+        function updateSoDateRangeDisplay() {
+            $('#txtSoDateRange').val(`${soFilterStartDate.format('DD/MMM/YYYY')} - ${soFilterEndDate.format('DD/MMM/YYYY')}`);
+        }
+
+        function initSoDateRangePicker() {
+            $('#txtSoDateRange').daterangepicker({
+                autoUpdateInput: false,
+                startDate: soFilterStartDate,
+                endDate: soFilterEndDate,
+                ranges: {
+                    'Last 30 Days': [moment().subtract(29, 'days'), moment()],
+                    'Last 90 Days': [moment().subtract(89, 'days'), moment()],
+                    'Last 6 Months': [moment().subtract(6, 'months'), moment()],
+                    'Last 1 Year': [moment().subtract(1, 'year'), moment()],
+                    'This Month': [moment().startOf('month'), moment().endOf('month')],
+                    'Last Month': [moment().subtract(1, 'month').startOf('month'), moment().subtract(1, 'month').endOf('month')]
+                },
+                locale: {
+                    format: 'DD/MMM/YYYY',
+                    cancelLabel: 'Reset'
+                }
+            });
+
+            updateSoDateRangeDisplay();
+
+            $('#txtSoDateRange').on('apply.daterangepicker', function (ev, picker) {
+                soFilterStartDate = picker.startDate.clone().startOf('day');
+                soFilterEndDate = picker.endDate.clone().endOf('day');
+                updateSoDateRangeDisplay();
+                $('#tblSO').DataTable().ajax.reload();
+            });
+
+            $('#txtSoDateRange').on('cancel.daterangepicker', function () {
+                soFilterStartDate = moment().subtract(1, 'year').startOf('day');
+                soFilterEndDate = moment().endOf('day');
+                updateSoDateRangeDisplay();
+                $('#tblSO').DataTable().ajax.reload();
+            });
+        }
+
+        function applySoModalActionState() {
+            const normalizedStatus = (currentSoApvCode || '').toUpperCase();
+            const shouldHideAction = soModalMode === 'edit' && (normalizedStatus === 'S' || normalizedStatus === 'A' || normalizedStatus === 'C');
+            const isRevisionMode = normalizedStatus === 'R' || soModalMode === 'receive-revision';
+            $('#btnSaveSO').toggle(!shouldHideAction);
+            $('#btnSubmitSO').toggle(!shouldHideAction);
+            $('#soRejectedIndicator').toggle(normalizedStatus === 'C');
+            $('#soRevisionInfo').toggleClass('d-none', !isRevisionMode);
+            applySoReadOnlyState();
+        }
+
+        function isSubmittedSoMode() {
+            const normalizedStatus = (currentSoApvCode || '').toUpperCase();
+            return soModalMode === 'edit' && (normalizedStatus === 'S' || normalizedStatus === 'A' || normalizedStatus === 'C');
+        }
+
+        function applySoReadOnlyState() {
+            const normalizedStatus = (currentSoApvCode || '').toUpperCase();
+            const isReadOnly = soModalMode === 'edit' && (normalizedStatus === 'S' || normalizedStatus === 'A' || normalizedStatus === 'C');
+
+            $('#txtSoDate, #txtSoNumber, #txtRev, #txtContNumber').prop('readonly', isReadOnly);
+            $('#selBuyer').prop('disabled', isReadOnly).trigger('change.select2');
+            $('#btnAddProduct').toggle(!isReadOnly);
+        }
+
+        function applyProductModalActionState() {
+            $('#btnSaveProduct').toggle(!isSubmittedSoMode());
+        }
+
+        function getSoPayload() {
+            return {
+                soId: currentSoId,
+                soDate: $('#txtSoDate').val(),
+                soNumber: $('#txtSoNumber').val().trim(),
+                revNo: parseInt($('#txtRev').val(), 10) || 0,
+                contractNumber: $('#txtContNumber').val().trim(),
+                buyerId: $('#selBuyer').val(),
+                details: tempDetails.map(function (x) {
+                    return {
+                        soDtId: x.soDtId,
+                        productId: x.productId,
+                        quantity: x.quantity,
+                        packing: x.packing,
+                        stuffing: x.stuffing,
+                        destination: x.destination,
+                        specialCondition: x.specialCondition,
+                        note: x.note,
+                        isDeleted: x.isDeleted === true
+                    };
+                })
+            };
+        }
+
+        function validateSoBeforeSubmitOrSave(payload) {
+            if (!payload.soDate || !payload.soNumber || !payload.contractNumber || !payload.buyerId) {
+                toastr.warning('SO Date, SO Number, Contract Number, dan Buyer wajib diisi');
+                return false;
+            }
+
+            if (payload.details.filter(x => !x.isDeleted).length === 0) {
+                toastr.warning('Minimal 1 product detail harus ada');
+                return false;
+            }
+
+            return true;
+        }
+
+        function handleSoSaveSuccess(res, successMessage) {
+            toastr.success(successMessage || res.message || 'Saved');
+            currentSoId = res.soId;
+            currentSoApvCode = res.apvCode || currentSoApvCode;
+            suppressSoClosePrompt = true;
+            renderProdTable();
+            $('#tblSO').DataTable().ajax.reload(null, false);
+            isSoDirty = false;
+            soModalSnapshot = null;
+            $('#mdlSO').modal('hide');
+        }
+
+        function getSoModalSnapshot() {
+            return JSON.stringify({
+                soDate: $('#txtSoDate').val() || '',
+                soNumber: ($('#txtSoNumber').val() || '').trim(),
+                revNo: $('#txtRev').val() || '',
+                contractNumber: ($('#txtContNumber').val() || '').trim(),
+                buyerId: $('#selBuyer').val() || '',
+                details: tempDetails.map(function (x) {
+                    return {
+                        detailKey: x.detailKey || null,
+                        soDtId: x.soDtId || null,
+                        productId: x.productId || null,
+                        quantity: x.quantity || '',
+                        packing: x.packing || '',
+                        stuffing: x.stuffing || '',
+                        destination: x.destination || '',
+                        specialCondition: x.specialCondition || '',
+                        note: x.note || '',
+                        isDeleted: x.isDeleted === true
+                    };
+                })
+            });
+        }
+
+        function hasSoModalChanges() {
+            if (soModalSnapshot === null) {
+                return isSoDirty;
+            }
+
+            return soModalSnapshot !== getSoModalSnapshot();
+        }
+
+        function bindSoDirtyTracking() {
+            $('#mdlSO').on('input change', '#txtSoDate, #txtSoNumber, #txtRev, #txtContNumber, #selBuyer', function () {
+                if (!suppressSoDirtyTracking) {
+                    isSoDirty = true;
+                }
+            });
+        }
+
+        $(document).ready(function () {
+            initSelect2();
+            initSoDateRangePicker();
+            loadBuyerOptions();
+            loadProductOptions();
+            loadSoTable();
+            renderProdTable();
+            bindSoDirtyTracking();
+
+            $('#mdlSO').on('shown.bs.modal', function () {
+                soModalSnapshot = getSoModalSnapshot();
+            });
+
+            $('#mdlSO').on('hide.bs.modal', function (e) {
+                if (suppressSoClosePrompt) {
+                    suppressSoClosePrompt = false;
+                    return;
+                }
+
+                if (hasSoModalChanges()) {
+                    e.preventDefault();
+                    Swal.fire({
+                        title: 'Ada perubahan yang belum disimpan',
+                        text: 'Tutup popup tanpa menyimpan perubahan?',
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonText: 'Ya, tutup',
+                        cancelButtonText: 'Batal'
+                    }).then(function (result) {
+                        if (result.isConfirmed) {
+                            suppressSoClosePrompt = true;
+                            $('#mdlSO').modal('hide');
+                        }
+                    });
+                }
+            });
+
+            $('#mdlSO').on('hidden.bs.modal', function () {
+                soModalSnapshot = null;
+                isSoDirty = false;
+                suppressSoClosePrompt = false;
+                suppressSoDirtyTracking = false;
+                soModalMode = 'add';
+                sourceRevisionSoId = null;
+                currentSoApvCode = null;
+                editingDetailKey = null;
+                tempDetails = [];
+            });
+        });
+
+        function getApvStatusButtonClass(apvCode) {
+            switch ((apvCode || '').toUpperCase()) {
+                case 'S': return 'btn btn-sm btn-success';
+                case 'D': return 'btn btn-sm btn-secondary';
+                case 'A': return 'btn btn-sm btn-primary';
+                case 'R': return 'btn btn-sm btn-warning';
+                case 'C': return 'btn btn-sm btn-danger';
+                default: return 'btn btn-sm btn-light';
+            }
+        }
+
+        function getApvStatusText(apvCode) {
+            switch ((apvCode || '').toUpperCase()) {
+                case 'A': return 'Approved';
+                case 'R': return 'Revised';
+                case 'C': return 'Rejected';
+                case 'D': return 'Draft';
+                default: return 'Submitted';
+            }
+        }
+
+        function getApvStatusCellClass(apvCode) {
+            switch ((apvCode || '').toUpperCase()) {
+                case 'A': return 'so-status-cell so-status-cell-primary';
+                case 'R': return 'so-status-cell so-status-cell-warning';
+                case 'C': return 'so-status-cell so-status-cell-danger';
+                case 'D': return 'so-status-cell so-status-cell-secondary';
+                default: return 'so-status-cell so-status-cell-success';
+            }
+        }
+
+        function openApprovalHistory(soId) {
+            if (!soId) {
+                toastr.warning('Sales Order tidak ditemukan');
+                return;
+            }
+
+            $('#mdlRevBy').modal('show');
+            loadApprovalHistoryTable(soId);
+        }
+
+        function loadApprovalHistoryTable(soId) {
+            $.ajax({
+                url: `/api/SalesOrder/GetApprovalHistory/${soId}`,
+                type: 'GET',
+                success: function (data) {
+                    if ($.fn.DataTable.isDataTable('#tblApvHistory')) {
+                        $('#tblApvHistory').DataTable().clear().destroy();
+                    }
+
+                    $('#tblApvHistory').DataTable({
+                        data: data || [],
+                        columns: [
+                            {
+                                data: 'status',
+                                render: function (data) {
+                                    const statusCode = (data || 'S').toUpperCase();
+                                    return `<span class="${getApvStatusCellClass(statusCode)}">${getApvStatusText(statusCode)}</span>`;
+                                }
+                            },
+                            { data: 'submittedBy' },
+                            { data: 'positionApv' },
+                            {
+                                data: 'submittedDate',
+                                render: function (data, type) {
+                                    if (!data) {
+                                        return type === 'sort' ? '' : '';
+                                    }
+
+                                    return type === 'sort'
+                                        ? data
+                                        : moment(data).format('DD/MMM/YYYY HH:mm');
+                                }
+                            },
+                            { data: 'information' }
+                        ],
+                        order: [[3, 'asc']],
+                        destroy: true,
+                        paging: false,
+                        searching: false,
+                        info: false,
+                        responsive: true
+                    });
+                },
+                error: function (xhr) {
+                    toastr.error(xhr.responseJSON?.message || 'Gagal memuat approval history');
+                }
+            });
+        }
+
+        function initSelect2() {
+            $('#selBuyer').select2({
+                placeholder: 'Select Buyer',
+                allowClear: true,
+                dropdownParent: $('#mdlSO')
+            });
+
+            $('#selProd').select2({
+                placeholder: 'Select Product',
+                allowClear: true,
+                dropdownParent: $('#mdlProd')
+            });
+        }
+
+        function loadSoTable() {
+            $('#tblSO').DataTable({
+                ajax: {
+                    url: '/api/SalesOrder/GetList',
+                    data: function (d) {
+                        d.startDate = soFilterStartDate.format('YYYY-MM-DD');
+                        d.endDate = soFilterEndDate.format('YYYY-MM-DD');
+                    },
+                    dataSrc: ''
+                },
+                columns: [
+                    {
+                        data: 'soDate',
+                        render: function (data) {
+                            return data ? moment(data).format('YYYY/MMM/DD') : '';
+                        }
+                    },
+                    {
+                        data: 'soNo',
+                        render: function (data, type, row) {
+                            const soNo = data || '-';
+                            return `<button type="button" class="btn btn-sm btn-primary" onclick="editSO('${row.soId}')">${soNo}</button>`;
+                        }
+                    },
+                    { data: 'contNo' },
+                    { data: 'buyerName' },
+                    { data: 'createdBy' },
+                    {
+                        data: 'createdDate',
+                        render: function (data) {
+                            return data ? moment(data).format('YYYY/MMM/DD - HH:mm') : '';
+                        }
+                    },
+                    {
+                        data: 'apvCode',
+                        render: function (data, type, row) {
+                            const apvCode = data || '-';
+                            return `<button type="button" class="${getApvStatusButtonClass(apvCode)}" onclick="openApprovalHistory('${row.soId}')">${getApvStatusText(apvCode)}</button>`;
+                        }
+                    },
+                    {
+                        data: null,
+                        orderable: false,
+                        render: function (row) {
+                            const canDelete = (row.apvCode || '').toUpperCase() === 'D';
+                            return `
+                                <div class="btn-group btn-group-sm" role="group">
+                                    ${canDelete ? `<button type="button" class="btn btn-danger" onclick="deleteSO('${row.soId}')" title="Delete" style="padding: 4px 8px;"><i class="fa fa-trash"></i></button>` : ''}
+                                </div>
+                            `;
+                        }
+                    }
+                ],
+                createdRow: function (row, data) {
+                    if ((data.apvCode || '').toUpperCase() === 'C') {
+                        $(row).addClass('table-rejected');
+                    }
+                },
+                destroy: true,
+                responsive: false
+            });
+        }
+
+        function loadBuyerOptions() {
+            $.get('/api/SalesOrder/GetBuyers', function (data) {
+                let options = '<option></option>';
+                data.forEach(function (item) {
+                    options += `<option value="${item.buyerId}">${item.buyerName}</option>`;
+                });
+                $('#selBuyer').html(options).trigger('change');
+            });
+        }
+
+        function loadProductOptions() {
+            $.get('/api/SalesOrder/GetProducts', function (data) {
+                let options = '<option></option>';
+                data.forEach(function (item) {
+                    options += `<option value="${item.productId}">${item.productCode} - ${item.productName}</option>`;
+                });
+                $('#selProd').html(options).trigger('change');
+            });
+        }
+
+        function Add() {
+            suppressSoDirtyTracking = true;
+            currentSoId = null;
+            sourceRevisionSoId = null;
+            soModalMode = 'add';
+            currentSoApvCode = null;
+            tempDetails = [];
+            editingDetailKey = null;
+            isSoDirty = false;
+            soModalSnapshot = null;
+            $('#SOForm')[0].reset();
+            $('#Id').val('');
+            $('#txtSoDate').val('');
+            $('#txtRev').val('0');
+            $('#selBuyer').val(null).trigger('change');
+            $('#mdlSOLabel').text('Add Sales Order');
+            renderProdTable();
+            applySoModalActionState();
+            suppressSoDirtyTracking = false;
+            $('#mdlSO').modal('show');
+        }
+
+        function editSO(id) {
+            suppressSoDirtyTracking = true;
+            $.get('/api/SalesOrder/Get/' + id, function (res) {
+                if (!res.success) {
+                    suppressSoDirtyTracking = false;
+                    toastr.error('Failed to load sales order');
+                    return;
+                }
+
+                currentSoId = res.data.soId;
+                sourceRevisionSoId = null;
+                soModalMode = 'edit';
+                currentSoApvCode = res.data.apvCode || null;
+                $('#Id').val(res.data.soId);
+                $('#txtSoDate').val(res.data.soDate ? moment(res.data.soDate).format('YYYY-MM-DD') : '');
+                $('#txtSoNumber').val(res.data.soNo);
+                $('#txtRev').val((res.data.revNo ?? 0).toString());
+                $('#txtContNumber').val(res.data.contNo);
+                $('#selBuyer').val(res.data.buyerId).trigger('change');
+
+                tempDetails = (res.data.details || []).map(function (x) {
+                    return {
+                        detailKey: x.soDtId,
+                        soDtId: x.soDtId,
+                        productId: x.productId,
+                        productCode: x.productCode,
+                        productName: x.productName,
+                        quantity: x.quantity || '',
+                        packing: x.packing || '',
+                        stuffing: x.stuffing || '',
+                        destination: x.destination || '',
+                        specialCondition: x.specialCondition || '',
+                        note: x.note || '',
+                        isDeleted: false
+                    };
+                });
+
+                $('#mdlSOLabel').text('Edit Sales Order');
+                renderProdTable();
+                applySoModalActionState();
+                isSoDirty = false;
+                soModalSnapshot = null;
+                suppressSoDirtyTracking = false;
+                $('#mdlSO').modal('show');
+            });
+        }
+
+        function receiveRevision(id) {
+            suppressSoDirtyTracking = true;
+            $.get('/api/SalesOrder/Get/' + id, function (res) {
+                if (!res.success) {
+                    suppressSoDirtyTracking = false;
+                    toastr.error('Failed to load sales order');
+                    return;
+                }
+
+                currentSoId = null;
+                sourceRevisionSoId = res.data.soId;
+                soModalMode = 'receive-revision';
+                currentSoApvCode = null;
+                $('#Id').val('');
+                $('#txtSoDate').val(res.data.soDate ? moment(res.data.soDate).format('YYYY-MM-DD') : '');
+                $('#txtSoNumber').val(res.data.soNo);
+                $('#txtRev').val(((res.data.revNo ?? 0) + 1).toString());
+                $('#txtContNumber').val(res.data.contNo);
+                $('#selBuyer').val(res.data.buyerId).trigger('change');
+
+                tempDetails = (res.data.details || []).map(function (x) {
+                    return {
+                        detailKey: `tmp-${Date.now()}-${Math.floor(Math.random() * 99999)}`,
+                        soDtId: null,
+                        productId: x.productId,
+                        productCode: x.productCode,
+                        productName: x.productName,
+                        quantity: x.quantity || '',
+                        packing: x.packing || '',
+                        stuffing: x.stuffing || '',
+                        destination: x.destination || '',
+                        specialCondition: x.specialCondition || '',
+                        note: x.note || '',
+                        isDeleted: false
+                    };
+                });
+
+                $('#mdlSOLabel').text('Sales Order Revision');
+                renderProdTable();
+                applySoModalActionState();
+                isSoDirty = false;
+                soModalSnapshot = null;
+                suppressSoDirtyTracking = false;
+                $('#mdlSO').modal('show');
+            });
+        }
+
+        function deleteSO(id) {
+            Swal.fire({
+                title: 'Delete Sales Order?',
+                text: 'Data akan di-soft delete.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Yes, delete'
+            }).then((result) => {
+                if (!result.isConfirmed) return;
+
+                $.ajax({
+                    url: '/api/SalesOrder/Delete/' + id,
+                    type: 'DELETE',
+                    success: function () {
+                        toastr.success('Sales Order deleted');
+                        $('#tblSO').DataTable().ajax.reload(null, false);
+                    },
+                    error: function (xhr) {
+                        toastr.error(xhr.responseJSON?.message || 'Delete failed');
+                    }
+                });
+            });
+        }
+
+        function AddProductDet() {
+            if (isSubmittedSoMode()) {
+                toastr.warning('Sales Order ini tidak dapat diubah');
+                return;
+            }
+
+            editingDetailKey = null;
+            $('#hidDetailKey').val('');
+            $('#selProd').val(null).trigger('change');
+            $('#txtQuantity').val('');
+            $('#txtPacking').val('');
+            $('#txtStuffing').val('');
+            $('#txtDestination').val('');
+            $('#txtSpecial').val('');
+            $('#txtSoNote').val('');
+            setProdModalTitle('Insert New Product Details');
+            applyProductModalActionState();
+            $('#mdlProd').modal('show');
+        }
+
+        function saveProd() {
+            if (isSubmittedSoMode()) {
+                return;
+            }
+
+            const productId = $('#selProd').val();
+            const quantity = $('#txtQuantity').val().trim();
+            const packing = $('#txtPacking').val().trim();
+            const stuffing = $('#txtStuffing').val().trim();
+            const destination = $('#txtDestination').val().trim();
+            const specialCondition = $('#txtSpecial').val().trim();
+            const note = $('#txtSoNote').val().trim();
+
+            if (!productId || !quantity || !packing || !stuffing) {
+                toastr.warning('Product, Quantity, Packing, Stuffing wajib diisi');
+                return;
+            }
+
+            const productText = $('#selProd option:selected').text() || '';
+            const textParts = productText.split(' - ');
+            const productCode = textParts[0] || '';
+            const productName = textParts.length > 1 ? textParts.slice(1).join(' - ') : '';
+
+            if (editingDetailKey) {
+                const existing = tempDetails.find(x => x.detailKey === editingDetailKey);
+                if (existing) {
+                    existing.productId = productId;
+                    existing.productCode = productCode;
+                    existing.productName = productName;
+                    existing.quantity = quantity;
+                    existing.packing = packing;
+                    existing.stuffing = stuffing;
+                    existing.destination = destination;
+                    existing.specialCondition = specialCondition;
+                    existing.note = note;
+                    existing.isDeleted = false;
+                }
+            } else {
+                const detailKey = `tmp-${Date.now()}-${Math.floor(Math.random() * 99999)}`;
+                tempDetails.push({
+                    detailKey: detailKey,
+                    soDtId: null,
+                    productId: productId,
+                    productCode: productCode,
+                    productName: productName,
+                    quantity: quantity,
+                    packing: packing,
+                    stuffing: stuffing,
+                    destination: destination,
+                    specialCondition: specialCondition,
+                    note: note,
+                    isDeleted: false
+                });
+            }
+
+            renderProdTable();
+            isSoDirty = true;
+            $('#mdlProd').modal('hide');
+        }
+
+        function editProd(detailKey) {
+            if (isSubmittedSoMode()) {
+                toastr.warning('Sales Order ini tidak dapat diubah');
+                return;
+            }
+
+            const row = tempDetails.find(x => x.detailKey === detailKey);
+            if (!row) return;
+
+            editingDetailKey = detailKey;
+            $('#hidDetailKey').val(detailKey);
+            $('#selProd').val(row.productId).trigger('change');
+            $('#txtQuantity').val(row.quantity);
+            $('#txtPacking').val(row.packing);
+            $('#txtStuffing').val(row.stuffing);
+            $('#txtDestination').val(row.destination);
+            $('#txtSpecial').val(row.specialCondition || '');
+            $('#txtSoNote').val(row.note);
+            setProdModalTitle('Edit Product Details');
+            applyProductModalActionState();
+            $('#mdlProd').modal('show');
+        }
+
+        function deleteProd(detailKey) {
+            if (isSubmittedSoMode()) {
+                toastr.warning('Sales Order submitted tidak dapat diubah');
+                return;
+            }
+
+            const row = tempDetails.find(x => x.detailKey === detailKey);
+            if (!row) return;
+
+            Swal.fire({
+                title: 'Delete Product Detail?',
+                text: 'Data akan dihapus dari daftar ini.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Yes, delete',
+                cancelButtonText: 'Cancel'
+            }).then((result) => {
+                if (!result.isConfirmed) return;
+
+                if (row.soDtId) {
+                    row.isDeleted = true;
+                } else {
+                    tempDetails = tempDetails.filter(x => x.detailKey !== detailKey);
+                }
+
+                renderProdTable();
+                isSoDirty = true;
+            });
+        }
+
+        function renderProdTable() {
+            const rows = tempDetails.filter(x => !x.isDeleted);
+
+            $('#tblProd').DataTable({
+                data: rows,
+                columns: [
+                    {
+                        data: null,
+                        render: function (d) {
+                            return `${d.productCode || ''} ${d.productName ? '- ' + d.productName : ''}`;
+                        }
+                    },
+                    { data: 'quantity' },
+                    { data: 'packing' },
+                    { data: 'stuffing' },
+                    {
+                        data: null,
+                        orderable: false,
+                        render: function (d) {
+                            if (isSubmittedSoMode()) {
+                                return `
+                                    <div class="btn-group btn-group-sm" role="group">
+                                        <button type="button" class="btn btn-warning" onclick="showParam('${d.detailKey}')" title="View Product Parameters" style="padding: 4px 8px;"><i class="fa fa-list"></i></button>
+                                    </div>
+                                `;
+                            }
+
+                            return `
+                                <div class="btn-group btn-group-sm" role="group">
+                                    <button type="button" class="btn btn-primary" onclick="editProd('${d.detailKey}')" title="Edit" style="padding: 4px 8px;"><i class="fa fa-edit"></i></button>
+                                    <button type="button" class="btn btn-danger" onclick="deleteProd('${d.detailKey}')" title="Delete" style="padding: 4px 8px;"><i class="fa fa-trash"></i></button>
+                                    <button type="button" class="btn btn-warning" onclick="showParam('${d.detailKey}')" title="View Product Parameters" style="padding: 4px 8px;"><i class="fa fa-list"></i></button>
+                                </div>
+                            `;
+                        }
+                    }
+                ],
+                destroy: true,
+                paging: false,
+                searching: false,
+                info: false,
+                autoWidth: false,
+                responsive: false
+            });
+        }
+
+        function setParamModalTitle(productCode) {
+            const title = productCode ? `View Product Parameter - ${productCode}` : 'View Product Parameter';
+            $('#mdlParamLabel').text(title);
+        }
+
+        function showParam(detailKey) {
+            const row = tempDetails.find(x => x.detailKey === detailKey);
+            if (!row || !row.productId) {
+                toastr.warning('Product tidak ditemukan');
+                return;
+            }
+
+            setParamModalTitle(row.productCode || '');
+
+            $.ajax({
+                url: '/api/SalesOrder/GetProductParameters/' + row.productId,
+                type: 'GET',
+                success: function (data) {
+                    if ($.fn.DataTable.isDataTable('#tblParam')) {
+                        $('#tblParam').DataTable().clear().destroy();
+                    }
+
+                    $('#tblParam').DataTable({
+                        data: data || [],
+                        columns: [
+                            { data: 'paramName' },
+                            { data: 'methodName' },
+                            { data: 'unitName' },
+                            { data: 'specName' }
+                        ],
+                        destroy: true,
+                        paging: false,
+                        searching: false,
+                        info: false,
+                        responsive: true
+                    });
+
+                    $('#mdlParam').modal('show');
+                },
+                error: function (xhr) {
+                    console.error('Error loading product parameters:', xhr);
+                    toastr.error('Gagal memuat parameter produk');
+                }
+            });
+        }
+
+        function showParamFromSelect() {
+            const productId = $('#selProd').val();
+            if (!productId) {
+                toastr.warning('Pilih product terlebih dahulu');
+                return;
+            }
+
+            const productText = $('#selProd option:selected').text() || '';
+            const selectedCode = productText.split(' - ')[0] || '';
+            setParamModalTitle(selectedCode);
+
+            const existing = tempDetails.find(x => x.productId === productId && !x.isDeleted);
+            if (existing && existing.productId) {
+                showParam(existing.detailKey);
+                return;
+            }
+
+            $.ajax({
+                url: '/api/SalesOrder/GetProductParameters/' + productId,
+                type: 'GET',
+                success: function (data) {
+                    if ($.fn.DataTable.isDataTable('#tblParam')) {
+                        $('#tblParam').DataTable().clear().destroy();
+                    }
+
+                    $('#tblParam').DataTable({
+                        data: data || [],
+                        columns: [
+                            { data: 'paramName' },
+                            { data: 'methodName' },
+                            { data: 'unitName' },
+                            { data: 'specName' }
+                        ],
+                        destroy: true,
+                        paging: false,
+                        searching: false,
+                        info: false,
+                        responsive: true
+                    });
+
+                    $('#mdlParam').modal('show');
+                },
+                error: function (xhr) {
+                    console.error('Error loading product parameters:', xhr);
+                    toastr.error('Gagal memuat parameter produk');
+                }
+            });
+        }
+
+        function saveSO() {
+            const payload = getSoPayload();
+
+            if (!validateSoBeforeSubmitOrSave(payload)) {
+                return;
+            }
+
+            $.ajax({
+                url: '/api/SalesOrder/Save',
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify(payload),
+                success: function (res) {
+                    handleSoSaveSuccess(res, 'Sales Order draft saved');
+                },
+                error: function (xhr) {
+                    toastr.error(xhr.responseJSON?.message || 'Failed to save SO');
+                }
+            });
+        }
+
+        function submitSO() {
+            const payload = getSoPayload();
+
+            if (!validateSoBeforeSubmitOrSave(payload)) {
+                return;
+            }
+
+            $.get('/api/SalesOrder/GetSubmitOptions', function (res) {
+                if (!res.success) {
+                    toastr.error(res.message || 'Flow submit tidak ditemukan');
+                    return;
+                }
+
+                const proceedSubmit = function (selectedUserId) {
+                    Swal.fire({
+                        title: 'Apakah data akan disubmit?',
+                        text: 'Pastikan data yang diinput sudah benar.',
+                        icon: 'question',
+                        showCancelButton: true,
+                        confirmButtonText: 'Yes',
+                        cancelButtonText: 'No'
+                    }).then(function (result) {
+                        if (!result.isConfirmed) {
+                            return;
+                        }
+
+                        const submitPayload = {
+                            ...payload,
+                            flowHdId: res.flowHdId,
+                            selectedUserId: selectedUserId,
+                            sourceSoId: sourceRevisionSoId
+                        };
+
+                        $.ajax({
+                            url: '/api/SalesOrder/Submit',
+                            type: 'POST',
+                            contentType: 'application/json',
+                            data: JSON.stringify(submitPayload),
+                            success: function (submitRes) {
+                                handleSoSaveSuccess(submitRes, submitRes.message || 'Sales Order submitted');
+                            },
+                            error: function (xhr) {
+                                toastr.error(xhr.responseJSON?.message || 'Failed to submit SO');
+                            }
+                        });
+                    });
+                };
+
+                if (!res.users || res.users.length === 0) {
+                    toastr.error('User approver tidak ditemukan');
+                    return;
+                }
+
+                if (res.users.length === 1) {
+                    proceedSubmit(res.users[0].userId);
+                    return;
+                }
+
+                const inputOptions = {};
+                res.users.forEach(function (user) {
+                    inputOptions[user.userId] = user.displayName;
+                });
+
+                Swal.fire({
+                    title: 'Pilih User Approver',
+                    input: 'select',
+                    inputOptions: inputOptions,
+                    inputPlaceholder: 'Pilih user',
+                    showCancelButton: true,
+                    confirmButtonText: 'Ok',
+                    cancelButtonText: 'No',
+                    inputValidator: function (value) {
+                        if (!value) {
+                            return 'User approver wajib dipilih';
+                        }
+                    }
+                }).then(function (result) {
+                    if (!result.isConfirmed) {
+                        return;
+                    }
+
+                    proceedSubmit(result.value);
+                });
+            }).fail(function (xhr) {
+                toastr.error(xhr.responseJSON?.message || 'Flow submit tidak ditemukan');
+            });
+        }
+
+        function openRevision(soId, encodedSoNo) {
+            const soNo = encodedSoNo ? decodeURIComponent(encodedSoNo) : '';
+
+            if (!soId || !soNo) {
+                toastr.warning('Sales Order tidak ditemukan');
+                return;
+            }
+
+            activeRevisionContext.soNo = soNo;
+            activeRevisionContext.productCode = null;
+            currentRevisionId = null;
+            $('#txtRevNote').val('');
+            loadRevisionTable();
+            $('#mdlRev').modal('show');
+        }
+
+        function loadRevisionTable() {
+            if (!activeRevisionContext.soNo) {
+                toastr.error('Context tidak lengkap untuk memuat revision');
+                return;
+            }
+
+            let url = `/api/SalesOrder/GetRevisions?soNo=${encodeURIComponent(activeRevisionContext.soNo)}`;
+            if (activeRevisionContext.productCode) {
+                url += `&productCode=${encodeURIComponent(activeRevisionContext.productCode)}`;
+            }
+
+            $.ajax({
+                url: url,
+                type: 'GET',
+                success: function (data) {
+                    if ($.fn.DataTable.isDataTable('#tblRev')) {
+                        $('#tblRev').DataTable().clear().destroy();
+                    }
+
+                    $('#tblRev').DataTable({
+                        data: data || [],
+                        columns: [
+                            {
+                                data: 'submitDate',
+                                render: function (data) {
+                                    return data ? moment(data).format('YYYY/MMM/DD - HH:mm') : 'Draft';
+                                }
+                            },
+                            { data: 'note' },
+                            {
+                                data: 'isDraft',
+                                render: function (data) {
+                                    return data ? '<span class="badge badge-warning">Draft</span>' : '<span class="badge badge-success">Submitted</span>';
+                                }
+                            },
+                            { data: 'createdBy' },
+                            {
+                                data: 'createdDate',
+                                render: function (data) {
+                                    return data ? moment(data).format('YYYY/MMM/DD - HH:mm') : '';
+                                }
+                            },
+                            { data: 'modifiedBy' },
+                            {
+                                data: 'modifiedDate',
+                                render: function (data) {
+                                    return data ? moment(data).format('YYYY/MMM/DD - HH:mm') : '';
+                                }
+                            },
+                            {
+                                data: null,
+                                orderable: false,
+                                render: function (d) {
+                                    const noteEncoded = encodeURIComponent(d.note || '');
+                                    return `
+                                        <div class="btn-group btn-group-sm" role="group">
+                                            <button type="button" class="btn btn-primary" onclick="editRevision('${d.revId}', '${noteEncoded}')" title="Edit" style="padding: 4px 8px;"><i class="fa fa-edit"></i></button>
+                                            <button type="button" class="btn btn-danger" onclick="cancelRevision('${d.revId}')" title="Cancel Revision" style="padding: 4px 8px;"><i class="fa fa-ban"></i></button>
+                                        </div>
+                                    `;
+                                }
+                            }
+                        ],
+                        destroy: true,
+                        paging: false,
+                        searching: false,
+                        info: false,
+                        responsive: true
+                    });
+                },
+                error: function (xhr) {
+                    console.error('Error loading revisions:', xhr);
+                    toastr.error('Gagal memuat revision history');
+                }
+            });
+        }
+
+        function editRevision(revId, noteEncoded) {
+            currentRevisionId = revId;
+            const note = noteEncoded ? decodeURIComponent(noteEncoded) : '';
+            $('#txtRevNote').val(note);
+        }
+
+        function saveRevision() {
+            submitRevision(false);
+        }
+
+        function submitRevision(isDraft) {
+            const note = $('#txtRevNote').val().trim();
+            if (!note) {
+                toastr.warning('Revision Notes wajib diisi');
+                return;
+            }
+
+            let url = '/api/SalesOrder/SaveRevision';
+            let method = 'POST';
+
+            if (currentRevisionId) {
+                url = '/api/SalesOrder/UpdateRevision/' + currentRevisionId;
+                method = 'PUT';
+            }
+
+            $.ajax({
+                url: url,
+                type: method,
+                contentType: 'application/json',
+                data: JSON.stringify({
+                    soNo: activeRevisionContext.soNo,
+                    productCode: activeRevisionContext.productCode,
+                    note: note,
+                    isDraft: isDraft
+                }),
+                success: function () {
+                    toastr.success(isDraft ? 'Revision draft saved' : 'Revision submitted');
+                    currentRevisionId = null;
+                    $('#txtRevNote').val('');
+                    loadRevisionTable();
+                },
+                error: function (xhr) {
+                    toastr.error(xhr.responseJSON?.message || 'Failed to save revision');
+                }
+            });
+        }
+
+        function cancelRevision(revId) {
+            Swal.fire({
+                title: 'Cancel revision?',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Yes, cancel'
+            }).then((result) => {
+                if (!result.isConfirmed) return;
+
+                $.ajax({
+                    url: '/api/SalesOrder/CancelRevision/' + revId,
+                    type: 'DELETE',
+                    success: function () {
+                        toastr.success('Revision canceled');
+                        loadRevisionTable();
+                    },
+                    error: function (xhr) {
+                        toastr.error(xhr.responseJSON?.message || 'Cancel revision failed');
+                    }
+                });
+            });
+        }
+    </script>
+}
+
+<section class="content-header">
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-md-12">
+                <h1 class="card-title">List of Sales Order</h1>
+            </div>
+        </div>
+    </div>
+
+</section>
+<section class="content">
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-12">
+                <div class="card card-warning card-outline">
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-10">
+                                <button type="button" class="btn btn-success btn-sm" data-toggle="modal" onclick="Add()">
+                                    Add new SO
+                                </button>
+                            </div>
+                            <br />
+                            <br />
+                        </div>
+                        <div class="row so-filter-panel">
+                            <div class="col-md-12">
+                                <div class="form-group mb-0">
+                                    <label for="txtSoDateRange">Filter SO Date</label>
+                                    <div class="input-group">
+                                        <div class="input-group-prepend">
+                                            <span class="input-group-text"><i class="far fa-calendar-alt"></i></span>
+                                        </div>
+                                        <input type="text" id="txtSoDateRange" class="form-control" readonly />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <br />
+                        <table id="tblSO" class="table table-bordered table-striped" style="width: 100%">
+                            <thead>
+                                <tr>
+                                    <th>
+                                        SO. Date
+                                    </th>
+
+                                    <th>
+                                        SO. No.
+                                    </th>
+                                    <th>
+                                        Contract No
+                                    </th>
+                                    <th>
+                                        Buyer
+                                    </th>
+                                    <th>
+                                        Created By
+                                    </th>
+                                    <th>
+                                        Created Date
+                                    </th>
+
+                                    <th>
+                                        Apv. Status
+                                    </th>
+                                    <th>
+                                        Action
+                                    </th>
+                                </tr>
+                            </thead>
+
+                            <tbody></tbody>
+
+                        </table>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="mdlSO" tabindex="-1" role="dialog" aria-labelledby="mdlSOLabel" aria-hidden="true" data-backdrop="static" data-keyboard="false">
+        <div class="modal-dialog modal-xl" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="mdlSOLabel">Add Sales Order</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span>&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div id="soRejectedIndicator" class="text-danger font-weight-bold mb-3" style="display:none;">Rejected</div>
+                    <div id="soRevisionInfo" class="alert alert-warning d-none mb-3">Status Revised. Silakan perbaiki data lalu Save SO atau Submit SO kembali.</div>
+                    <form id="SOForm" novalidate>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <input type="hidden" name="SoId" id="Id" value="" />
+
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label for="txtSoDate">SO. Date</label>
+                                            <input type="date" class="form-control" id="txtSoDate" name="soDate" required />
+                                        </div>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <div class="form-group">
+                                            <label for="txtSoNumber">SO Number</label>
+                                            <input type="text" class="form-control" id="txtSoNumber" placeholder="Enter SO Number" name="soNumber" required />
+                                            <div class="invalid-feedback">
+                                                SO Number is required
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <div class="form-group">
+                                            <label for="txtRev">Revision Number</label>
+                                            <input type="text" class="form-control" id="txtRev" name="revNumber" />
+                                        </div>
+
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label for="txtContNumber">Contract Number</label>
+                                            <input type="text" class="form-control" id="txtContNumber" placeholder="Enter Contract Number" name="contNumber" required />
+                                            <div class="invalid-feedback">
+                                                Contract Number is required
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label for="selBuyer">Buyer</label>
+                                            <select id="selBuyer" class="form-control select2" style="width: 100%" name="buyerName" required>
+                                            </select>
+                                        </div>
+
+                                    </div>
+                                </div>
+
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <button type="button" id="btnAddProduct" class="btn btn-outline-info"
+                                        title="Open Popup to insert your Product details to table"
+                                        onclick="AddProductDet()">
+                                    Add Product Details
+                                </button>
+                            </div>
+                        </div>
+                        <br />
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="card card-primary">
+                                    <div class="card-header">
+                                        <h4 class="card-title">Product Details</h4>
+                                    </div>
+                                    <div class="card-body">
+                                        <table id="tblProd" class="table table-bordered table-striped" style="width: 100%">
+                                            <thead>
+                                                <tr>
+                                                    <th>
+                                                        Product Code
+                                                    </th>
+                                                    <th>
+                                                        Quantity
+                                                    </th>
+                                                    <th>
+                                                        Packing
+                                                    </th>
+                                                    <th>
+                                                        Stuffing
+                                                    </th>
+                                                    <th>
+                                                        Action
+                                                    </th>
+                                                </tr>
+                                            </thead>
+                                        </table>
+                                    </div><!-- card-body -->
+                                </div>
+                            </div>
+                        </div>
+
+                    </form>
+                </div><!-- modal-body -->
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-primary" id="btnSaveSO" onclick="saveSO()">Save SO</button>
+                    <button type="button" class="btn btn-success" id="btnSubmitSO" onclick="submitSO()">Submit SO</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="modal fade" id="mdlProd" data-backdrop="static" data-keyboard="false">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h4 class="modal-title">Insert Product Details</h4>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-12">
+                            <input type="hidden" id="hidDetailKey" />
+                            <div class="form-group">
+                                <label for="selProd">Product</label>
+                                <div class="input-group">
+                                    <select id="selProd" class="form-control select2" style="width: 100%" name="prodName" required>
+                                    </select>
+                                    <div class="input-group-append">
+                                        <button type="button" class="btn btn-success" style="min-width: 52px; height: 38px;" title="View Product Parameters" onclick="showParamFromSelect()">
+                                            <i class="fa fa-list"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <div class="form-group">
+                                        <label for="txtQuantity">Quantity</label>
+                                        <input type="text" class="form-control" id="txtQuantity" placeholder="Enter Quantity" name="quantity" required />
+                                        <div class="invalid-feedback">
+                                            Quantity is required
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="txtPacking">Packing</label>
+                                        <input type="text" class="form-control" id="txtPacking" placeholder="Enter Packing" name="packing" required />
+                                        <div class="invalid-feedback">
+                                            Packing is required
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="txtStuffing">Stuffing</label>
+                                        <input type="text" class="form-control" id="txtStuffing" placeholder="Enter Stuffing" name="stuffing" required />
+                                        <div class="invalid-feedback">
+                                            Stuffing is required
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="txtDestination">Destination</label>
+                                        <input type="text" class="form-control" id="txtDestination" placeholder="Enter Destination" name="destination" />
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="txtSpecial">Special Condition</label>
+                                        <textarea class="form-control" id="txtSpecial" rows="2" placeholder="Enter Special Condition" name="spcCond"></textarea>
+
+                                    </div>
+
+                                    <div class="form-group">
+                                        <label for="txtSoNote">Notes</label>
+
+                                        <textarea class="form-control" id="txtSoNote" rows="3" placeholder="Enter Notes" name="soNote" ></textarea>
+                                    </div>
+
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-primary" id="btnSaveProduct" onclick="saveProd()">Save Product</button>
+
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="modal fade" id="mdlRev" tabindex="-1" role="dialog" aria-labelledby="mdlRevLabel" aria-hidden="true" data-backdrop="static" data-keyboard="false">
+        <div class="modal-dialog modal-xl" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h4 class="modal-title" id="mdlRevLabel">Make Sales Order Revision</h4>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="txtRevNote">Revision Notes</label>
+                        <textarea class="form-control" id="txtRevNote" rows="4" placeholder="Enter Revision Notes" name="revNote" required></textarea>
+                    </div>
+                    <div class="form-group">
+                        <div>
+                            <button type="button" class="btn btn-warning" onclick="submitRevision(true)">Save as Draft</button>
+                            <button type="button" class="btn btn-primary" onclick="submitRevision(false)">Submit Revision Request</button>
+                        </div>
+                    </div><br />
+                    <div class="card card-primary">
+                        <div class="card-header">
+                            <h4 class="card-title">Revision History</h4>
+                        </div>
+                        <div class="card-body">
+                            <table id="tblRev" class="table table-bordered table-striped" style="width: 100%">
+                                <thead>
+                                    <tr>
+                                        <th>Submit Date</th>
+                                        <th>Note</th>
+                                        <th>Status</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                            </table>
+
+                        </div><!-- card-body -->
+                    </div>
+                </div>
+                <div class="modal-footer justify-content-between">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="mdlParam" tabindex="-1" role="dialog" aria-labelledby="mdlParamLabel" aria-hidden="true" data-backdrop="static" data-keyboard="false">
+        <div class="modal-dialog modal-lg" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="mdlParamLabel">View Product Parameter</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span>&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-12">
+                            <table id="tblParam" class="table table-bordered table-striped" style="width: 100%">
+                                <thead>
+                                    <tr>
+                                        <th>
+                                            Parameter
+                                        </th>
+                                        <th>
+                                            Method
+                                        </th>
+                                        <th>
+                                            Unit/UoM
+                                        </th>
+                                        <th>
+                                            Spec
+                                        </th>
+
+                                    </tr>
+                                </thead>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="mdlRevBy" tabindex="-1" role="dialog" aria-labelledby="mdlRevByLabel" aria-hidden="true" data-backdrop="static" data-keyboard="false">
+        <div class="modal-dialog modal-lg" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="mdlRevByLabel">Approval Status History</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span>&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-12">
+                            <table id="tblApvHistory" class="table table-bordered table-striped" style="width: 100%">
+                                <thead>
+                                    <tr>
+                                        <th>Status</th>
+                                        <th>Submitted by</th>
+                                        <th>Position Apv.</th>
+                                        <th>Submitted Date</th>
+                                        <th>Information</th>
+                                    </tr>
+                                </thead>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+
+
+</section>
+
+
+

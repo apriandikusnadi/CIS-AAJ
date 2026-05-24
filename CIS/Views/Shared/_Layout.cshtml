@@ -1,0 +1,441 @@
+﻿@using System.Security.Claims;
+
+@{
+    //Master Data
+    string MenuMstrData = User.FindFirstValue("Master Data");
+    string MenuMstrBuyer = User.FindFirstValue("Buyer");
+    string MenuMstrTrading = User.FindFirstValue("Trading");
+    string MenuMstrProduct = User.FindFirstValue("Product");
+    string MenuMstrParamProd = User.FindFirstValue("Parameter of Product");
+    string MenuMstrSpecParam = User.FindFirstValue("Spec of Parameter");
+    string MenuMstrUnitParam = User.FindFirstValue("Unit of Parameter");
+    string MenuMstrMethodParam = User.FindFirstValue("Method of Parameter");
+
+    string MenuMstrDept = User.FindFirstValue("Department");
+
+    //Marketing
+    string MenuMarketing = User.FindFirstValue("Marketing");
+    string MenuMktExpSo = User.FindFirstValue("Export SO");
+
+    //QC
+    string MenuQc = User.FindFirstValue("QC");
+    string MenuQcBlen = User.FindFirstValue("Blending Instruction");
+
+    //COA Report
+    string MenuCoa = User.FindFirstValue("COA");
+
+    //User Setting
+    string MenuUserSet = User.FindFirstValue("User Setting");
+
+    //Sales Order
+    string MenuMainSO = User.FindFirstValue("Sales Order");
+
+
+    var loginname = User.FindFirstValue(ClaimTypes.Name);  //get the full name from claims role
+
+}
+
+
+@{
+    Layout = "";
+}
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CIS</title>
+
+    <!-- Google Font: Source Sans Pro -->
+    @*  <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,400i,700&display=fallback"> *@
+    <link rel="icon" type="image/png" href="/img/lab-2.png">
+
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="/plugins/fontawesome-free/css/all.min.css">
+    <!-- overlayScrollbars -->
+    <link rel="stylesheet" href="/plugins/overlayScrollbars/css/OverlayScrollbars.min.css">
+
+    @RenderSection("PageCss", required: false)
+
+    <!-- Theme style -->
+    <link rel="stylesheet" href="/dist/css/adminlte.min.css">
+
+    <!-- CSS Custom -->
+    <link rel="stylesheet" href="/dist/css/myCustom.css">
+
+    <style>
+        .navbar-header {
+            left: 50%;
+            position: relative;
+            transform: translateX(-68%);
+        }
+
+    </style>
+
+
+</head>
+
+<body class="hold-transition dark-mode sidebar-mini layout-fixed layout-navbar-fixed layout-footer-fixed">
+    <div class="wrapper">
+
+        <!-- Preloader -->
+        <div class="preloader flex-column justify-content-center align-items-center">
+            <img class="animation__wobble" src="/dist/img/apical.png" alt="AdminLTELogo" height="60" width="60">
+        </div>
+
+        <!-- Navbar -->
+        <nav class="main-header navbar navbar-expand navbar-dark">
+
+            <!-- Left navbar links -->
+            <ul class="navbar-nav">
+                <li class="nav-item">
+                    <a class="nav-link" data-widget="pushmenu" href="#" role="button"><i class="fas fa-chevron-left"></i></a>
+                </li>
+
+            </ul>
+
+            <!-- Right navbar links -->
+            <ul class="navbar-nav ml-auto">
+                <li class="nav-item d-none d-sm-inline-block">
+                    <a asp-controller="auth" asp-action="logout" class="nav-link">
+                        <i class="fas fa-sign-out mr-2"></i> Sign Out
+                    </a>
+                </li>
+
+                @if (MenuUserSet == "True")
+                {
+                    <li class="nav-item dropdown">
+                        <a class="nav-link" data-toggle="dropdown" href="#">
+                            <i class="fas fa-tools"></i> User Setting
+                            @* <span class="badge badge-warning navbar-badge">15</span> *@
+                        </a>
+                        <div class="dropdown-menu dropdown-menu-lg dropdown-menu-right">
+                            @* <span class="dropdown-item dropdown-header">15 Notifications</span> *@
+                            <div class="dropdown-divider"></div>
+                            <a asp-controller="users" asp-action="index" class="dropdown-item">
+                                <i class="fas fa-user-lock mr-2"></i> User Account
+                                @* <span class="float-right text-muted text-sm">3 mins</span> *@
+                            </a>
+                            <div class="dropdown-divider"></div>
+                            <a asp-controller="roles" asp-action="index" class="dropdown-item">
+                                <i class="fas fa-user-tag  mr-2"></i> User Role
+                                @* <span class="float-right text-muted text-sm">3 mins</span> *@
+                            </a>
+
+                        </div>
+                    </li>
+                }
+
+            </ul>
+
+        </nav>
+        <!-- /.navbar -->
+        <!-- Main Sidebar Container -->
+        <aside class="main-sidebar sidebar-dark-primary elevation-4">
+            <!-- Brand Logo -->
+            <a href="#" class="brand-link">
+                <img src="/dist/img/apical.png" alt="" class="brand-image navbar-header" style="opacity: .8">
+                @*<span class="brand-text font-weight-light">HRTMS Web</span>*@
+            </a>
+
+            <!-- Sidebar -->
+            <div class="sidebar">
+                <!-- Sidebar user panel (optional) -->
+                <div class="mt-3 pb-3 mb-3">
+                    <div class="text-center ">
+                        <a href="#" class="d-block">Login: @loginname</a>
+                    </div>
+                </div>
+
+
+                <!-- Sidebar Menu -->
+                <nav class="mt-2">
+                    <ul class="nav nav-pills nav-sidebar flex-column" data-widget="treeview" role="menu" data-accordion="false">
+                        <!-- Add icons to the links using the .nav-icon class
+                             with font-awesome or any other icon font library -->
+                        @if (MenuMstrData == "True")
+                        {
+                            <li class="nav-item">
+                                <a href="#" class="nav-link">
+                                    <i class="nav-icon fas fa-sign"></i>
+                                    <p>
+                                        Master
+                                        <i class="fas fa-angle-left right"></i>
+                                    </p>
+                                </a>
+                                <ul class="nav nav-treeview">
+
+                                    @if(MenuMstrBuyer == "True")
+                                    {
+                                        <li class="nav-item">
+                                            <a asp-controller="buyer" asp-action="index" class="nav-link">
+                                                <i class="fa nav-icon"></i>
+                                                <p>List Buyer</p>
+                                            </a>
+                                        </li>
+                                    }
+
+                                    @if (MenuMstrTrading == "True")
+                                    {
+                                        <li class="nav-item">
+                                            <a asp-controller="trading" asp-action="index" class="nav-link">
+                                                <i class="fa nav-icon"></i>
+                                                <p>List Trader</p>
+                                            </a>
+                                        </li>
+                                    }
+
+                                    @if (MenuMstrProduct == "True")
+                                    {
+                                        <li class="nav-item">
+                                            <a asp-controller="product" asp-action="index" class="nav-link">
+                                                <i class="fa nav-icon"></i>
+                                                <p>List Product</p>
+                                            </a>
+                                        </li>
+                                    }
+
+                                    @if (MenuMstrParamProd == "True")
+                                    {
+                                        <li class="nav-item">
+                                            <a asp-controller="parameter" asp-action="index" class="nav-link">
+                                                <i class="fa nav-icon"></i>
+                                                <p>Parameter of Product</p>
+                                            </a>
+                                        </li>
+                                    }
+
+                                    @if (MenuMstrSpecParam == "True")
+                                    {
+                                        <li class="nav-item">
+                                            <a asp-controller="spec" asp-action="index" class="nav-link">
+                                                <i class="fa nav-icon"></i>
+                                                <p>Spec of Parameter</p>
+                                            </a>
+                                        </li>
+                                    }
+
+
+                                    @if (MenuMstrUnitParam == "True")
+                                    {
+                                        <li class="nav-item">
+                                            <a asp-controller="unit" asp-action="index" class="nav-link">
+                                                <i class="fa nav-icon"></i>
+                                                <p>Unit of Parameter</p>
+                                            </a>
+                                        </li>
+                                    }
+
+                                    @if (MenuMstrMethodParam == "True")
+                                    {
+                                        <li class="nav-item">
+                                            <a asp-controller="method" asp-action="index" class="nav-link">
+                                                <i class="fa nav-icon"></i>
+                                                <p>Method of Parameter</p>
+                                            </a>
+                                        </li>
+                                    }
+
+
+                                    @if (MenuMstrDept == "True")
+                                    {
+                                        <li class="nav-item">
+                                            <a asp-controller="dept" asp-action="index" class="nav-link">
+                                                <i class="fa nav-icon"></i>
+                                                <p>Department</p>
+                                            </a>
+                                        </li>
+                                    }
+
+                                </ul>
+                            </li>
+
+                        }
+
+                        @if (MenuMarketing == "True")
+                        {
+                            <li class="nav-item">
+                                <a href="#" class="nav-link">
+                                    <i class="nav-icon fas fa-expand"></i>
+                                    <p>
+                                        Marketing
+                                        <i class="fas fa-angle-left right"></i>
+                                    </p>
+                                </a>
+                                <ul class="nav nav-treeview">
+                                    @if (MenuMktExpSo == "True")
+                                    {
+                                        <li class="nav-item">
+                                            <a asp-controller="SalesOrder" asp-action="index" class="nav-link">
+                                                <i class="fa nav-icon"></i>
+                                                <p>SO Export</p>
+                                            </a>
+                                        </li>
+
+                                    }
+                                </ul>
+                            </li>
+                        }
+
+                        @if (MenuMainSO == "True")
+                        {
+                            <li class="nav-item">
+                                <a href="#" class="nav-link">
+                                    <i class="nav-icon fas fa-expand"></i>
+                                    <p>
+                                        Sales Order
+                                        <i class="fas fa-angle-left right"></i>
+                                    </p>
+                                </a>
+                                <ul class="nav nav-treeview">
+                                    <li class="nav-item">
+                                        <a asp-controller="soexport" asp-action="index" class="nav-link">
+                                            <i class="fa nav-icon"></i>
+                                            <p>Export</p>
+                                        </a>
+                                    </li>
+
+@*                                     <li class="nav-item">
+                                        <a asp-controller="solocal" asp-action="index" class="nav-link">
+                                            <i class="fa nav-icon"></i>
+                                            <p>Local</p>
+                                        </a>
+                                    </li>
+ *@
+
+                                </ul>
+                            </li>
+                        }
+
+                        @if (MenuQc == "True")
+                        {
+                            <li class="nav-item">
+                                <a href="#" class="nav-link">
+                                    <i class="nav-icon fas fa-brush"></i>
+                                    <p>
+                                        QC
+                                        <i class="fas fa-angle-left right"></i>
+                                    </p>
+                                </a>
+                                <ul class="nav nav-treeview">
+                                    @if (MenuMktExpSo == "True")
+                                    {
+                                        <li class="nav-item">
+                                            <a asp-controller="soexport" asp-action="index" class="nav-link">
+                                                <i class="fa nav-icon"></i>
+                                                <p>Blending Instruction</p>
+                                            </a>
+                                        </li>
+
+                                    }
+                                </ul>
+                            </li>
+                        }
+
+                        @if (MenuCoa == "True")
+                        {
+                            <li class="nav-item">
+                                <a asp-controller="coa" asp-action="index" class="nav-link">
+                                    <i class="fas fa-certificate nav-icon"></i>
+                                    <p>COA </p>
+                                </a>
+                            </li>
+                        }
+
+                        <li class="nav-item">
+                            <a asp-controller="UserTask" asp-action="Index" class="nav-link">
+                                <i class="fas fa-check-double nav-icon"></i><span>My Task </span>
+                                <label id="lblTaskCount" style="color:red;"> <b></b></label>
+                            </a>
+                        </li>
+
+                    </ul>
+                </nav>
+                <!-- /.sidebar-menu --> 
+            </div>
+            <!-- /.sidebar -->
+        </aside>
+
+        <!-- Content Wrapper. Contains page content -->
+        <div class="content-wrapper">
+            @RenderBody()
+
+
+        </div>
+        <!-- /.content-wrapper -->
+        <!-- Control Sidebar -->
+        <aside class="control-sidebar control-sidebar-dark">
+            <!-- Control sidebar content goes here -->
+        </aside>
+        <!-- /.control-sidebar -->
+        <!-- Main Footer -->
+        <footer class="main-footer">
+            <strong>Copyright &copy; 2026-2027 <a href="https://www.google.com/">IT AAJ</a>.</strong>
+            All rights reserved.
+            <div class="float-right d-none d-sm-inline-block">
+                <b>COA Information System Ver</b> 1.0.0
+            </div>
+        </footer>
+    </div>
+    <!-- ./wrapper -->
+    <!-- REQUIRED SCRIPTS -->
+    <!-- jQuery -->
+    <script src="/plugins/jquery/jquery.min.js"></script>
+    <!-- Bootstrap -->
+    <script src="/plugins/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <!-- overlayScrollbars -->
+    <script src="/plugins/overlayScrollbars/js/jquery.overlayScrollbars.min.js"></script>
+
+    <!-- PAGE PLUGINS -->
+    <!-- jQuery Mapael -->
+    @*<script src="plugins/jquery-mousewheel/jquery.mousewheel.js"></script>
+    <script src="plugins/raphael/raphael.min.js"></script>
+    <script src="plugins/jquery-mapael/jquery.mapael.min.js"></script>
+    <script src="plugins/jquery-mapael/maps/usa_states.min.js"></script>
+    <!-- ChartJS -->
+    <script src="plugins/chart.js/Chart.min.js"></script>
+
+    <!-- AdminLTE for demo purposes -->
+    <script src="dist/js/demo.js"></script>
+    <!-- AdminLTE dashboard demo (This is only for demo purposes) -->
+    <script src="dist/js/pages/dashboard2.js"></script>
+*@
+
+    <!-- AdminLTE App -->
+    <script src="../../dist/js/adminlte.min.js"></script>
+
+    <!-- Moment harus taro di layout, kalau tidak error saat jalanin datepicker -->
+    <script src="../../plugins/moment/moment.min.js"></script>
+
+    <script type="text/javascript">
+         $(document).ready(function () {
+            GetUserTaskCount();  //Get Count Task
+        })
+
+        function GetUserTaskCount() {
+            $.getJSON("/api/UserTask/GetJsonTaskCount")
+                .done(function (data) {
+                    if (data.count > 0) {
+                        $('#lblTaskCount').html(
+                            //`<span class="label pull-right bg-red">${data.count}</span>`
+                            `<span class="right badge badge-danger">${data.count}</span>`
+                        );
+                    } else {
+                        $('#lblTaskCount').html(""); // kosong kalau 0
+                    }
+                })
+                .fail(function () {
+                    $('#lblTaskCount').html("");
+                });
+        }
+
+    </script>
+
+    @RenderSection("PageJs", required: false)
+
+
+</body>
+
+</html>

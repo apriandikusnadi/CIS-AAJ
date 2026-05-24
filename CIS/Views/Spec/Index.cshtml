@@ -1,0 +1,375 @@
+﻿@section PageCss {
+
+    <!-- DataTables -->
+    <link rel="stylesheet" href="/plugins/datatables-bs4/css/dataTables.bootstrap4.min.css">
+    <link rel="stylesheet" href="/plugins/datatables-responsive/css/responsive.bootstrap4.min.css">
+    <link rel="stylesheet" href="/plugins/datatables-buttons/css/buttons.bootstrap4.min.css">
+
+    <!-- Select2 -->
+    <link rel="stylesheet" href="/plugins/select2/css/select2.min.css">
+
+    <!-- Sweetalert2 -->
+    <link rel="stylesheet" href="/plugins/sweetalert2/sweetalert2.min.css">
+
+
+    <style>
+        .table-danger {
+            background-color: red !important; /* warna merah solid */
+            color: black !important; /* teks putih biar kontras */
+        }
+
+        .required-star {
+            color: red;
+            margin-left: 4px;
+            font-weight: bold;
+        }
+
+    </style>
+
+}
+
+@section PageJs {
+
+    <!-- DataTables  & Plugins -->
+    <script src="/plugins/datatables/jquery.dataTables.min.js"></script>
+
+    <!-- JS-JS ini juga harus disertakan untuk memfungsikan tombol -->
+    <script src="/plugins/datatables-bs4/js/dataTables.bootstrap4.min.js"></script>
+    <script src="/plugins/datatables-responsive/js/dataTables.responsive.min.js"></script>
+    <script src="/plugins/datatables-responsive/js/responsive.bootstrap4.min.js"></script>
+
+    <!-- SweetAlert2 -->
+    <script src="/plugins/sweetalert2/sweetalert2.min.js"></script>
+
+    <script type="text/javascript">
+        $(document).ready(function () {
+
+            LoadTable();
+
+            // Remove highlight when user edits the spec name input
+            $('#txtSpecName').on('input', function () {
+                const val = ($(this).val() || '').toLowerCase();
+                const table = $('#table1').DataTable();
+                table.rows().every(function () {
+                    const d = this.data();
+                    if ((d.specName || '').toLowerCase() === val) {
+                        $(this.node()).removeClass('table-danger');
+                    }
+                });
+            });
+        })
+
+        function LoadTable() {
+            $('#table1').DataTable({
+                ajax: {
+                    url: '/api/Spec/GetList',
+                    dataSrc: ''
+                },
+                columns: [
+                    { data: "specName" },
+                    { data: "note" },
+                    { data: "createdBy" },
+                    {
+                        data: "createdDate",
+                        render: function (data) {
+                            return data ? moment(data).format('YYYY/MMM/DD - HH:mm') : "";
+                        }
+                    },
+                    { data: "modifiedBy" },
+                    {
+                        data: "modifiedDate",
+                        render: function (data) {
+                            return data ? moment(data).format('YYYY/MMM/DD - HH:mm') : "";
+                        }
+                    },
+                    {
+                        data: "specId",
+                        render: function (data) {
+                            return `
+                                <button class="btn btn-sm btn-primary" onclick="editSpec('${data}')">Edit</button>
+                                <button class="btn btn-sm btn-danger" onclick="deleteSpec('${data}')">Delete</button>
+                            `;
+                        }
+                    }
+                ]
+            });
+        }
+
+        // Add new Spec
+        function Add() {
+            $('#specForm')[0].reset();
+            $('#Id').val('');
+            $('#mdlSpecLabel').text('Add Spec');
+            // Clear any previous row highlights
+            try {
+                $('#table1').DataTable().rows().nodes().to$().removeClass('table-danger');
+            } catch (e) { }
+
+            $('#mdlSave').modal('show');
+        }
+
+        // Edit Spec
+        function editSpec(id) {
+            $.get('/api/Spec/' + id, function (res) {
+                if (res.success) {
+                    let data = res.data;
+                    $('#Id').val(data.specId);
+                    $('#txtSpecName').val(data.specName);
+                    $('#txtNote').val(data.note);
+                    $('#mdlSpecLabel').text('Edit Spec');
+                    $('#mdlSave').modal('show');
+                } else {
+                    Swal.fire('Error!', res.message, 'error');
+                }
+            });
+        }
+
+        // Save Spec (Add/Update)
+        function save() {
+            let id = $('#Id').val();
+            let dto = {
+                specName: $('#txtSpecName').val().trim(),
+                note: $('#txtNote').val().trim()
+            };
+
+            if (!dto.specName) {
+                Swal.fire('Warning!', 'Spec Name is required.', 'warning');
+                return;
+            }
+
+            let url = id ? '/api/Spec/' + id : '/api/Spec';
+            let type = id ? 'PUT' : 'POST';
+            let successMessage = id ? 'Spec updated successfully.' : 'Spec added successfully.';
+
+            // Client-side pre-check to avoid unnecessary server call
+            try {
+                const table = $('#table1').DataTable();
+                let duplicateFound = false;
+                table.rows().every(function () {
+                    const d = this.data();
+                    if ((d.specName || '').toLowerCase() === (dto.specName || '').toLowerCase()) {
+                        // If adding new, any match is duplicate. If updating, ignore same id
+                        if (!id || (d.specId || d.SpecId || '') !== id) {
+                            $(this.node()).addClass('table-danger');
+                            duplicateFound = true;
+                        }
+                    }
+                });
+
+                if (duplicateFound) {
+                    Swal.fire('Error!', 'Spec name already exists.', 'error');
+                    return;
+                }
+            } catch (e) { }
+
+            $.ajax({
+                url: url,
+                type: type,
+                contentType: 'application/json',
+                data: JSON.stringify(dto),
+                success: function (res) {
+                    const table = $('#table1').DataTable();
+                    // Clear previous highlights
+                    try { table.rows().nodes().to$().removeClass('table-danger'); } catch (e) { }
+
+                    if (res.success) {
+                        $('#mdlSave').modal('hide');
+                        Swal.fire('Success!', successMessage, 'success');
+                        table.ajax.reload();
+                    } else {
+                        // If server indicates a duplicate (or any error), try to highlight the existing row
+                        const msg = res.message || 'Unexpected response format.';
+
+                        let found = false;
+                        try {
+                            table.rows().every(function () {
+                                const d = this.data();
+                                if ((d.specName || '').toLowerCase() === (dto.specName || '').toLowerCase()) {
+                                    $(this.node()).addClass('table-danger');
+                                    found = true;
+                                }
+                            });
+                        } catch (e) { }
+
+                        // Show message. If not found in table, keep modal open so user can change.
+                        Swal.fire('Error!', msg, 'error');
+                    }
+                },
+                error: function (xhr) {
+                    // Try to detect duplicate message from server error response text
+                    const txt = xhr.responseJSON?.message || xhr.responseText || '';
+                    const table = $('#table1').DataTable();
+                    try { table.rows().nodes().to$().removeClass('table-danger'); } catch (e) { }
+
+                    if (/(exist|duplicate|already)/i.test(txt)) {
+                        let found = false;
+                        try {
+                            table.rows().every(function () {
+                                const d = this.data();
+                                if ((d.specName || '').toLowerCase() === (dto.specName || '').toLowerCase()) {
+                                    $(this.node()).addClass('table-danger');
+                                    found = true;
+                                }
+                            });
+                        } catch (e) { }
+
+                        Swal.fire('Error!', 'Spec name already exists.', 'error');
+                    } else {
+                        Swal.fire('Error!', txt || 'Failed to save spec.', 'error');
+                    }
+                }
+            });
+        }
+
+
+        // Delete Spec
+        function deleteSpec(id) {
+            Swal.fire({
+                title: 'Are you sure?',
+                text: "This action cannot be undone!",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Yes, delete it!'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    $.ajax({
+                        url: '/api/Spec/' + id,
+                        type: 'DELETE',
+                        success: function (res) {
+                            if (res.success) {
+                                Swal.fire('Deleted!', res.message, 'success');
+                                $('#table1').DataTable().ajax.reload();
+                            } else {
+                                Swal.fire('Error!', res.message || 'Failed to delete spec.', 'error');
+                            }
+                        },
+                        error: function (xhr) {
+                            Swal.fire('Error!', xhr.responseText || 'Failed to delete spec.', 'error');
+                        }
+                    });
+                }
+            });
+        }
+
+    
+    </script>
+
+}
+
+<section class="content-header">
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-md-12">
+                <h1 class="card-title">List of Spec</h1>
+            </div>
+        </div>
+    </div>
+
+</section>
+
+<section class="content">
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-12">
+                <div class="card card-warning card-outline">
+                    <div class="card-body">
+
+                        <div class="row">
+                            <div class="col-md-10">
+                                <button type="button" class="btn btn-success btn-sm" data-toggle="modal" onclick="Add()">
+                                    Add new Spec
+                                </button>
+
+                            </div>
+
+                            <br />
+                            <br />
+
+                        </div>
+
+                        <table id="table1" class="table table-bordered table-striped" style="width: 100%">
+                            <thead>
+                                <tr>
+                                    <th>
+                                        Spec Name
+                                    </th>
+                                    <th>
+                                        Spec Note
+                                    </th>
+                                    <th>
+                                        Created By
+                                    </th>
+                                    <th>
+                                        Created Date
+                                    </th>
+                                    <th>
+                                        Modified By
+                                    </th>
+                                    <th>
+                                        Modified Date
+                                    </th>
+
+                                    <th>
+                                        Action
+                                    </th>
+                                </tr>
+                            </thead>
+
+                            <tbody></tbody>
+
+                        </table>
+
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Modal Add/Edit Spec -->
+    <div class="modal fade" id="mdlSave" tabindex="-1" role="dialog" aria-labelledby="mdlSpecLabel" aria-hidden="true">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="mdlSpecLabel">Add Spec</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span>&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <form id="specForm">
+                        <div class="row">
+                            <div class="col-md-12">
+                                <input type="hidden" name="specId" id="Id" value="" />
+                                <div class="form-group">
+                                    <label for="txtSpecName">Spec Name</label>
+                                    <input type="text" class="form-control" id="txtSpecName" placeholder="Enter Spec name" name="specName" required />
+                                    <div class="invalid-feedback">
+                                        Spec name is required
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="txtNote">
+                                        Spec Note
+                                    </label>
+                                    <input type="text" class="form-control" id="txtNote" placeholder="Enter Spec Note" name="note">
+                                </div>
+
+                            </div>
+
+                        </div>
+                    </form>
+
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-primary" onclick="save()">Save</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+</section>

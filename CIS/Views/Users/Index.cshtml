@@ -1,0 +1,792 @@
+﻿@section PageCss {
+
+    <!-- DataTables -->
+    <link rel="stylesheet" href="/plugins/datatables-bs4/css/dataTables.bootstrap4.min.css">
+    <link rel="stylesheet" href="/plugins/datatables-responsive/css/responsive.bootstrap4.min.css">
+    <link rel="stylesheet" href="/plugins/datatables-buttons/css/buttons.bootstrap4.min.css">
+
+    <!-- Select2 -->
+    <link rel="stylesheet" href="/plugins/select2/css/select2.min.css">
+
+    <!-- Toastr -->
+    <link rel="stylesheet" href="/plugins/toastr/toastr.min.css">
+
+    <!-- Sweetalert2 -->
+    <link rel="stylesheet" href="/plugins/sweetalert2/sweetalert2.min.css">
+
+
+    <style>
+        .table-danger {
+            background-color: red !important; /* warna merah solid */
+            color: black !important; /* teks putih biar kontras */
+        }
+
+        .required-star {
+            color: red;
+            margin-left: 4px;
+            font-weight: bold;
+        }
+
+
+    </style>
+
+}
+
+@section PageJs {
+
+    <!-- DataTables  & Plugins -->
+    <script src="/plugins/datatables/jquery.dataTables.min.js"></script>
+
+    <!-- JS-JS ini juga harus disertakan untuk memfungsikan tombol -->
+    <script src="/plugins/datatables-bs4/js/dataTables.bootstrap4.min.js"></script>
+    <script src="/plugins/datatables-responsive/js/dataTables.responsive.min.js"></script>
+    <script src="/plugins/datatables-responsive/js/responsive.bootstrap4.min.js"></script>
+
+    <!-- Select2 -->
+    <script src="/plugins/select2/js/select2.full.min.js"></script>
+
+    <!-- SweetAlert2 -->
+    <script src="/plugins/sweetalert2/sweetalert2.min.js"></script>
+
+    <!-- Toastr -->
+    <script src="/plugins/toastr/toastr.min.js"></script>
+
+    <!-- jquery-validation -->
+    <script src="/plugins/jquery-validation/jquery.validate.min.js"></script>
+    <script src="/plugins/jquery-validation/additional-methods.min.js"></script>
+
+    <!-- Page script (runs after libraries) -->
+
+    <script type="text/javascript">
+        //var table;
+
+        // $('#selDept').select2({
+        //     placeholder: 'Select Dept'
+        // });
+
+        // $('#selRole').select2({
+        //     placeholder: 'Select Role'
+        // });
+
+
+        $(document).ready(function () {
+            loadDropdowns();
+            LoadTable();
+        })
+
+        function SelectStatus(val) {
+            if (val === 'Local') {
+                $('#rowPassword').show();
+            } else {
+                $('#rowPassword').hide();
+            }
+        }
+
+
+        // function SelectStatus(val) {
+        //     //var dropdown = document.getElementById("ddJenisDok").value;
+        //     var row = document.getElementById("rowPassword");
+        //     if (val =="Domain" ) {
+        //         row.style.display = "none";
+        //     } else {
+        //         row.style.display = "block";
+        //     }
+        // }
+
+
+
+        function loadDropdowns() {
+            // Department
+            $('#selDept').select2({
+                placeholder: 'Select Department',
+                ajax: {
+                    url: '/api/dept/GetAll',
+                    dataType: 'json',
+                    processResults: function (res) {
+                        return {
+                            //results: res.data.map(d => ({
+                            results: res.map(d => ({  //tidak pakai res.data karena API sudah langsung return list, bukan dalam objek data
+                                id: d.deptId,
+                                text: d.deptName
+                            }))
+                        };
+                    }
+                }
+            });
+
+            // Role Group
+            $('#selRole').select2({
+                placeholder: 'Select Role Users',
+                ajax: {
+                    url: '/api/roles/GetList',
+                    dataType: 'json',
+                    processResults: function (res) {
+                        return {
+                            //results: res.data.map(r => ({
+                            results: res.map(d => ({  //tidak pakai res.data karena API sudah langsung return list, bukan dalam objek data
+                                id: d.idRoleHd,
+                                text: d.roleName
+                            }))
+                        };
+                    }
+                }
+            });
+        }
+
+        function LoadTable() {
+            otable = $('#table1').DataTable({
+                //dom: 'Bfrtip',
+                //buttons: ["copy", "excel", "pdf", "print", "colvis"],
+                ajax: { url: '/api/users/GetList', dataSrc: '' },
+                pageLength: 25,
+                //destroy: true,
+
+                columns: [
+                    { data: 'userName' },
+                    { data: 'displayName' },
+                    { data: 'userMail' },
+                    { data: 'deptName' },
+                    { data: 'roleName' },
+                    { data: 'createdBy' },
+                    {
+                        data: "createdDate",
+                        render: function (data) {
+                            return data ? moment(data).format('YYYY/MMM/DD - HH:mm') : "";
+                        }
+                    },
+                    {
+                        data: 'id',
+                        render: function (id) {
+                            return `
+                                <button class="btn btn-sm btn-primary" onclick="editUser('${id}')">Edit</button>
+                                <button class="btn btn-sm btn-danger" onclick="deleteUser('${id}')">Delete</button>
+                            `;
+                        }
+                    }
+                ]
+            });
+        }
+
+
+        // function LoadTable() {
+        //     $('#table1').DataTable({ 
+        //         ajax: {
+        //             url: '/api/users',
+        //             dataSrc: ''
+        //         },
+        //         destroy: true,
+        //         columns: [
+        //             { data: 'userName' },
+        //             { data: 'displayName' },
+        //             { data: 'userMail' },
+        //             { data: 'deptName' },
+        //             { data: 'roleName' },
+        //             { data: 'createdBy' },
+        //             { data: 'createdDate' },
+        //             {
+        //                 data: 'id',
+        //                 render: function (data) {
+        //                     return `
+        //                         <button class="btn btn-warning btn-sm" onclick="openEdit('${data}')">Edit</button>
+        //                         <button class="btn btn-danger btn-sm" onclick="deleteUser('${data}')">Delete</button>
+        //                     `;
+        //                 }
+        //             }
+        //         ]
+        //     });
+        // }
+
+        // function showAddModal() {
+        //     $('#Id').val('');
+        //     $('#UserName').val('');
+        //     $('#DisplayName').val('');
+        //     $('#Email').val('');
+        //     $('#DeptId').val(null).trigger('change');
+        //     $('#RoleId').val(null).trigger('change');
+        //     $('#modalTitle').text('Add User');
+        //     //loadDropdowns();
+        //     $('#userModal').modal('show');
+        // }
+
+        function showAddModal() {
+            $('#modalTitle').text('Add User');
+            $('#userForm')[0].reset();
+            $('#id').val('');
+
+            // reset dropdown
+            $('#selDept').val(null).trigger('change');
+            $('#selRole').val(null).trigger('change');
+            $('#selStatus').val('Domain').trigger('change');
+            $('#rowPassword').hide();
+
+            $('#userModal').modal('show');
+        }
+
+
+        function editUser(id) {
+            $.get('/api/users/' + id, function (data) {
+                $('#id').val(data.id);
+                $('#txtUserName').val(data.userName);
+                $('#txtDisplayName').val(data.displayName);
+                $('#txtUserMail').val(data.userMail);
+
+                // Department
+                let deptOption = new Option(data.deptName, data.deptId, true, true);
+                $('#selDept').append(deptOption).trigger('change');
+
+                // Role
+                let roleOption = new Option(data.roleName, data.idRoleHd, true, true);
+                $('#selRole').append(roleOption).trigger('change');
+
+                $("#txtPswd").val(data.pwd);
+                $("#txtPswdConf").val(data.pwd);
+
+
+                // status
+                $('#selStatus').val(data.isStatus ? 'Domain' : 'Local').trigger('change');
+                if (!data.isStatus) {
+                    $('#rowPassword').show();
+                } else {
+                    $('#rowPassword').hide();
+                }
+
+                $('#userModal').modal('show');
+
+            });
+        }
+
+        function saveUser() {
+            let id = $('#id').val(); // konsisten huruf kecil
+
+            // DTO object
+            let dto = {
+                userName: $('#txtUserName').val().trim(),
+                displayName: $('#txtDisplayName').val().trim(),
+                userMail: $('#txtUserMail').val().trim(),
+                deptId: $('#selDept').val(),
+                idRoleHd: $('#selRole').val(),
+                pwd: $('#selStatus').val() === 'Local' ? $('#txtPswd').val() : null,
+                isStatus: $('#selStatus').val() === 'Domain'
+            };
+
+            // 🔹 Pengecualian untuk username = admin
+            if (dto.userName.toLowerCase() === "admin") {
+                if (!dto.userName) {
+                    Swal.fire('Warning!', 'User Name is required.', 'warning'); return;
+                }
+                if (!dto.displayName) {
+                    Swal.fire('Warning!', 'Display Name is required.', 'warning'); return;
+                }
+                if ($('#selStatus').val() === 'Local') {
+                    if (!dto.pwd) {
+                        Swal.fire('Warning!', 'Password is required for Local admin user.', 'warning'); return;
+                    }
+                    if ($('#txtPswd').val() !== $('#txtPswdConf').val()) {
+                        Swal.fire('Error!', 'Password confirmation does not match.', 'error'); return;
+                    }
+                }
+            } else {
+                // 🔹 Validasi normal untuk user selain admin
+                if (!dto.userName) {
+                    Swal.fire('Warning!', 'User Name is required.', 'warning'); return;
+                }
+                if (!dto.displayName) {
+                    Swal.fire('Warning!', 'Display Name is required.', 'warning'); return;
+                }
+                if (!dto.deptId) {
+                    Swal.fire('Warning!', 'Department must be selected.', 'warning'); return;
+                }
+                if (!dto.idRoleHd) {
+                    Swal.fire('Warning!', 'Role Group must be selected.', 'warning'); return;
+                }
+                if ($('#selStatus').val() === 'Local') {
+                    if (!dto.pwd) {
+                        Swal.fire('Warning!', 'Password is required for Local user.', 'warning'); return;
+                    }
+                    if ($('#txtPswd').val() !== $('#txtPswdConf').val()) {
+                        Swal.fire('Error!', 'Password confirmation does not match.', 'error'); return;
+                    }
+                }
+            }
+
+            // Tentukan URL dan method
+            let url = id ? '/api/users/' + id : '/api/users';
+            let type = id ? 'PUT' : 'POST';
+            let successMessage = id ? 'User has been updated.' : 'New user has been added.';
+
+            $.ajax({
+                url: url,
+                type: type,
+                contentType: 'application/json',
+                data: JSON.stringify(dto),
+                success: function (res) {
+                    if (res.success) {
+                        $('#userModal').modal('hide');
+                        Swal.fire('Success!', successMessage, 'success');
+                        $('#table1').DataTable().ajax.reload();
+                    } else {
+                        Swal.fire('Error!', res.message || 'Unexpected response format.', 'error');
+                    }
+                },
+                error: function (xhr) {
+                    Swal.fire('Error!', xhr.responseText || 'Failed to save user.', 'error');
+                }
+            });
+        }
+
+
+
+        // function EditUser(id) {
+        //     $.get('/api/users', function (res) {
+        //         let user = res.data.find(u => u.id === id);
+        //         if (user) {
+        //             $('#Id').val(user.id);
+        //             $('#UserName').val(user.userName);
+        //             $('#DisplayName').val(user.displayName);
+        //             $('#Email').val(user.userMail);
+
+        //             loadDropdowns();
+
+        //             // Set selected values
+        //             $('#DeptId').append(new Option(user.deptName, user.deptId, true, true)).trigger('change');
+        //             $('#RoleId').append(new Option(user.roleGroupName, user.idRoleHd, true, true)).trigger('change');
+
+        //             $('#modalTitle').text('Edit User');
+        //             $('#userModal').modal('show');
+        //         }
+        //     });
+        // }
+
+        // function saveUser() {
+        //     let id = $('#Id').val();
+        //     let dto = {
+        //         userName: $('#UserName').val(),
+        //         displayName: $('#DisplayName').val(),
+        //         userMail: $('#Email').val(),
+        //         deptId: $('#DeptId').val(),
+        //         idRoleHd: $('#RoleId').val()
+        //     };
+
+        //     if (id) {
+        //         $.ajax({
+        //             url: '/api/users/' + id,
+        //             type: 'PUT',
+        //             contentType: 'application/json',
+        //             data: JSON.stringify(dto),
+        //             success: function () {
+        //                 $('#userModal').modal('hide');
+        //                 Swal.fire('Updated!', 'User has been updated.', 'success');
+        //                 $('#table1').DataTable().ajax.reload();
+        //             }
+        //         });
+        //     } else {
+        //         $.ajax({
+        //             url: '/api/users',
+        //             type: 'POST',
+        //             contentType: 'application/json',
+        //             data: JSON.stringify(dto),
+        //             success: function () {
+        //                 $('#userModal').modal('hide');
+        //                 Swal.fire('Added!', 'New user has been added.', 'success');
+        //                 $('#table1').DataTable().ajax.reload();
+        //             }
+        //         });
+        //     }
+        // }
+
+        function deleteUser(id) {
+            Swal.fire({
+                title: 'Are you sure?',
+                text: "This action cannot be undone!",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Yes, delete it!'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    $.ajax({
+                        url: '/api/users/' + id,
+                        type: 'DELETE',
+                        success: function (res) {
+                            if (res.success) {
+                                Swal.fire('Deleted!', res.message, 'success');
+                                $('#table1').DataTable().ajax.reload();
+                            } else {
+                                Swal.fire('Error!', res.message || 'Failed to delete user.', 'error');
+                            }
+                        },
+                        error: function (xhr) {
+                            Swal.fire('Error!', xhr.responseText || 'Failed to delete user.', 'error');
+                        }
+                    });
+                }
+            });
+        }
+
+
+        // function showAddModal() {
+        //     $('#Id').val('');
+        //     $('#UserName').val('');
+        //     $('#DisplayName').val('');
+        //     $('#Email').val('');
+        //     $('#DeptName').val('');
+        //     $('#RoleGroupName').val('');
+        //     $('#modalTitle').text('Add User');
+        //     $('#userModal').modal('show');
+        // }
+
+        // function openEdit(id) {
+        //     $.get('/api/users', function (res) {
+        //         let user = res.data.find(u => u.id === id);
+        //         if (user) {
+        //             $('#Id').val(user.id);
+        //             $('#UserName').val(user.userName);
+        //             $('#DisplayName').val(user.displayName);
+        //             $('#Email').val(user.userMail);
+        //             $('#DeptName').val(user.deptName);
+        //             $('#RoleGroupName').val(user.roleGroupName);
+        //             $('#modalTitle').text('Edit User');
+        //             $('#userModal').modal('show');
+        //         }
+        //     });
+        // }
+
+        // function saveUser() {
+        //     let id = $('#Id').val();
+        //     let dto = {
+        //         userName: $('#UserName').val(),
+        //         displayName: $('#DisplayName').val(),
+        //         userMail: $('#Email').val(),
+        //         deptName: $('#DeptName').val(),
+        //         roleGroupName: $('#RoleGroupName').val()
+        //     };
+
+        //     if (id) {
+        //         $.ajax({
+        //             url: '/api/users/' + id,
+        //             type: 'PUT',
+        //             contentType: 'application/json',
+        //             data: JSON.stringify(dto),
+        //             success: function () {
+        //                 $('#userModal').modal('hide');
+        //                 Swal.fire('Updated!', 'User has been updated.', 'success');
+        //                 $('#table1').DataTable().ajax.reload();
+        //             }
+        //         });
+        //     } else {
+        //         $.ajax({
+        //             url: '/api/users',
+        //             type: 'POST',
+        //             contentType: 'application/json',
+        //             data: JSON.stringify(dto),
+        //             success: function () {
+        //                 $('#userModal').modal('hide');
+        //                 Swal.fire('Added!', 'New user has been added.', 'success');
+        //                 $('#table1').DataTable().ajax.reload();
+        //             }
+        //         });
+        //     }
+        // }
+
+
+        // function LoadTable() {
+
+        //     $('#table1').DataTable({
+        //         ajax: {
+
+        //             url: '/api/users/GetListAsync',
+        //             dataSrc: ''
+
+        //             // url: '/api/users/GetAll',
+        //             // dataSrc: ''
+
+        //             // url: '/api/users/GetAll',
+        //             // dataSrc: 'data'
+
+
+        //         },
+        //         destroy: true,
+        //         columns: [
+        //             { data: 'userName' },
+        //             { data: 'displayName' },
+        //             //{ data: 'deptName' },
+        //             { data: 'roleGroupName' },
+        //             { data: 'createdBy' },
+        //             { data: 'createdDate', render: function (d) { return d ? new Date(d).toLocaleString() : '' } },
+        //             {
+        //                 data: 'id',
+        //                 render: function (data) {
+        //                     return `
+        //                         <button class="btn btn-warning btn-sm" onclick="editUser('${data}')">Edit</button>
+        //                         <button class="btn btn-danger btn-sm" onclick="deleteUser('${data}')">Delete</button>
+        //                     `;
+        //                 }
+        //             }
+        //         ]
+        //     });
+
+        // }
+
+
+        // function LoadTable() {
+        //     table = $('#table1').DataTable({
+        //         columns: [
+        //             { data: 'userName' },
+        //             { data: 'displayName' },
+        //             { data: 'deptName' },
+        //             { data: 'roleGroupName' },
+        //             { data: 'createdBy' },
+        //             { data: 'createdDate', render: function (d) { return d ? new Date(d).toLocaleString() : '' } },
+        //             {
+        //                 data: null, orderable: false, render: function (row) {
+        //                     return `
+        //                         <button class="btn btn-sm btn-primary" onclick="editUser('${row.id}')"><i class='fas fa-edit'></i></button>
+        //                         <button class="btn btn-sm btn-danger" onclick="deleteUser('${row.id}')"><i class='fas fa-trash'></i></button>
+        //                     `;
+        //                 }
+        //             }
+        //         ]
+        //     });
+
+        //     loadData();
+
+        //     $('#txtSearch').on('input', function () { table.search(this.value).draw(); });
+        // }
+
+        // function loadData() {
+        //     $.getJSON('/api/users/GetAll')
+        //         .done(function (data) {
+        //             table.clear().rows.add(data).draw();
+        //         })
+        //         .fail(function () { toastr.error('Failed to load users'); });
+        // }
+
+        // function showAddModal() {
+        //     $('#modalTitle').text('Add User');
+        //     $('#userForm')[0].reset();
+        //     $('#Id').val('');
+        //     $('#userModal').modal('show');
+        // }
+
+        // function editUser(id) {
+        //     $.getJSON('/api/users/' + id)
+        //         .done(function (d) {
+        //             $('#modalTitle').text('Edit User');
+        //             $('#Id').val(d.id);
+        //             $('#UserName').val(d.userName);
+        //             $('#DisplayName').val(d.displayName);
+        //             //$('#DeptName').val(d.deptName);
+        //             $('#RoleGroupName').val(d.roleGroupName);
+        //             $('#userModal').modal('show');
+        //         })
+        //         .fail(function () { toastr.error('Failed to get user'); });
+        // }
+
+        // function saveUser() {
+        //     const id = $('#Id').val();
+        //     const payload = {
+        //         userName: $('#UserName').val(),
+        //         displayName: $('#DisplayName').val(),
+        //         //deptName: $('#DeptName').val(),
+        //         roleGroupName: $('#RoleGroupName').val()
+        //     };
+
+        //     if (!payload.userName) { toastr.warning('UserName required'); return; }
+
+        //     if (!id) {
+        //         $.ajax({ url: '/api/users', method: 'POST', contentType: 'application/json', data: JSON.stringify(payload) })
+        //             .done(function () { $('#userModal').modal('hide'); loadData(); toastr.success('User created'); })
+        //             .fail(function () { toastr.error('Create failed'); });
+        //     } else {
+        //         $.ajax({ url: '/api/users/' + id, method: 'PUT', contentType: 'application/json', data: JSON.stringify(payload) })
+        //             .done(function () { $('#userModal').modal('hide'); loadData(); toastr.success('User updated'); })
+        //             .fail(function () { toastr.error('Update failed'); });
+        //     }
+        // }
+
+        // function deleteUser(id) {
+        //     Swal.fire({
+        //         title: 'Delete this user?',
+        //         icon: 'warning',
+        //         showCancelButton: true
+        //     }).then((res) => {
+        //         if (res.isConfirmed) {
+        //             $.ajax({ url: '/api/users/' + id, method: 'DELETE' })
+        //                 .done(function () { loadData(); toastr.success('Deleted'); })
+        //                 .fail(function () { toastr.error('Delete failed'); });
+        //         }
+        //     });
+        // }
+
+
+    </script>
+
+}
+
+<section class="content-header">
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-md-12">
+                <h1 class="card-title">List of User Account</h1>
+            </div>
+        </div>
+    </div>
+</section>
+<section class="content">
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-12">
+                <div class="card card-warning card-outline">
+                    <div class="card-body">
+
+                        <div class="d-flex justify-content-between mb-3">
+                            <div>
+                                <button id="btnAdd" type="button" class="btn btn-success btn-sm" onclick="showAddModal()">
+                                    <i class="fas fa-plus"></i> Add New User
+                                </button>
+                            </div>
+                        </div>
+
+                        <table id="table1" class="table table-bordered table-striped table-sm">
+                            <thead>
+                                <tr>
+                                    <th>
+                                        User Name
+                                    </th>
+                                    <th>
+                                        Display Name
+                                    </th>
+                                    <th>
+                                        Email
+                                    </th>
+
+                                    <th>
+                                        Department Name
+                                    </th>
+
+                                    <th>
+                                        Role Name
+                                    </th>
+                                    <th>
+                                        Created By
+                                    </th>
+                                    <th>
+                                        Created Date
+                                    </th>
+
+                                    <th>
+                                        Action
+                                    </th>
+                                </tr>
+                            </thead>
+
+                            <tbody></tbody>
+
+                        </table>
+
+                        <!-- Add/Edit Modal -->
+                        <div class="modal fade" id="userModal" tabindex="-1" role="dialog">
+                            <div class="modal-dialog modal-lg" role="document">
+                                <div class="modal-content bg-info">
+                                    <div class="modal-header">
+                                        <h5 class="modal-title" id="modalTitle">Add User</h5>
+                                        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                                            <span aria-hidden="true">&times;</span>
+                                        </button>
+                                    </div>
+                                    <div class="modal-body">
+                                        <form id="userForm">
+                                            <div class="row">
+                                                <div class="col-lg-6">
+                                                    <input type="hidden" name="id" id="id" value="" />
+
+                                                    <div class="form-group">
+                                                        <label for="txtUserName">
+                                                            User Name <span class="required-star">*</span>
+                                                        </label>
+                                                        <input type="text" class="form-control" id="txtUserName" placeholder="User Name" name="userName" required>
+                                                    </div>
+
+                                                    <div class="form-group">
+                                                        <label for="txtDisplayName">
+                                                            Display Name <span class="required-star">*</span>
+                                                        </label>
+                                                        <input type="text" class="form-control" id="txtDisplayName" placeholder="Display Name" name="displayName" required>
+                                                    </div>
+
+                                                    <div class="form-group">
+                                                        <label for="txtUserMail">
+                                                            User Email <span class="required-star">*</span>
+                                                        </label>
+                                                        <input type="text" class="form-control" id="txtUserMail" placeholder="User Email" name="userMail" required>
+                                                    </div>
+
+                                                    <div class="form-group">
+                                                        <label for="selDept">
+                                                            Department <span class="required-star">*</span>
+                                                        </label>
+                                                        <select id="selDept" class="form-control select2" style="width: 100%" name="deptId" required></select>
+                                                    </div>
+
+                                                    <div class="form-group">
+                                                        <label for="selRole">
+                                                            Role Group <span class="required-star">*</span>
+                                                        </label>
+                                                        <select id="selRole" class="form-control select2" style="width: 100%" name="idRoleHd" required></select>
+                                                    </div>
+                                                </div>
+
+                                                <div class="col-lg-6">
+                                                    <div class="form-group">
+                                                        <div class="info-box">
+                                                            <span class="info-box-icon bg-info"><i class="far fa-user"></i></span>
+                                                            <div class="info-box-content">
+                                                                <span class="info-box-text">
+                                                                    User Status
+                                                                </span>
+                                                                <select id="selStatus" class="form-control select2" style="width: 100%" name="status" onchange="SelectStatus($(this).val())">
+                                                                    <option value="Domain" selected>Domain User</option>
+                                                                    <option value="Local">Local User</option>
+                                                                </select>
+
+                                                                <div id="rowPassword">
+                                                                    <div class="form-group">
+                                                                        <label for="txtPswd">
+                                                                            Password <span class="required-star">*</span>
+                                                                        </label>
+                                                                        <input type="password" class="form-control" id="txtPswd" placeholder="Password" name="pwd">
+                                                                    </div>
+                                                                    <div class="form-group">
+                                                                        <label for="txtPswdConf">
+                                                                            Password Confirm <span class="required-star">*</span>
+                                                                        </label>
+                                                                        <input type="password" class="form-control" id="txtPswdConf" placeholder="Password Confirm">
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                            </div>
+                                        </form>
+                                    </div>
+                                    <div class="modal-footer">
+                                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                                        <button id="btnSave" type="button" class="btn btn-primary" onclick="saveUser()">Save</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+
+
+</section>

@@ -1,0 +1,1400 @@
+﻿@section PageCss {
+
+    <!-- DataTables -->
+    <link rel="stylesheet" href="/plugins/datatables-bs4/css/dataTables.bootstrap4.min.css">
+    <link rel="stylesheet" href="/plugins/datatables-responsive/css/responsive.bootstrap4.min.css">
+    <link rel="stylesheet" href="/plugins/datatables-buttons/css/buttons.bootstrap4.min.css">
+
+    <!-- Select2 -->
+    <link rel="stylesheet" href="/plugins/select2/css/select2.min.css">
+
+    <!-- Sweetalert2 -->
+    <link rel="stylesheet" href="/plugins/sweetalert2/sweetalert2.min.css">
+
+    <!-- Toastr -->
+    <link rel="stylesheet" href="/plugins/toastr/toastr.min.css">
+
+
+    <style>
+        .table-danger {
+            background-color: red !important; /* warna merah solid */
+            color: black !important; /* teks putih biar kontras */
+        }
+
+        .required-star {
+            color: red;
+            margin-left: 4px;
+            font-weight: bold;
+        }
+
+        /* Keep saved/autofilled text readable: black on white only when autofilled */
+        #mdlProd .form-control:-webkit-autofill,
+        #mdlProd .form-control:-webkit-autofill:hover,
+        #mdlProd .form-control:-webkit-autofill:focus,
+        #mdlProd .form-control:-webkit-autofill:active {
+            -webkit-box-shadow: 0 0 0px 1000px #fff inset !important;
+            box-shadow: 0 0 0px 1000px #fff inset !important;
+            -webkit-text-fill-color: #000 !important;
+            color: #000 !important;
+        }
+
+        #mdlProd .form-control:-moz-autofill {
+            box-shadow: 0 0 0px 1000px #fff inset !important;
+            background-color: #fff !important;
+            color: #000 !important;
+        }
+
+        #mdlProd .form-control::placeholder {
+            color: #666 !important;
+        }
+
+        /* Force specific column widths for table2 as requested */
+        /* Parameter 25%, Method 40%, Unit 28%, Spec 2%, Action 5% */
+        #table2 th:nth-child(1), #table2 td:nth-child(1) { width: 25% !important; }
+        #table2 th:nth-child(2), #table2 td:nth-child(2) { width: 40% !important; }
+        #table2 th:nth-child(3), #table2 td:nth-child(3) { width: 28% !important; }
+        #table2 th:nth-child(4), #table2 td:nth-child(4) { width: 2% !important; }
+        #table2 th:nth-child(5), #table2 td:nth-child(5) { width: 5% !important; white-space: nowrap; }
+
+    </style>
+
+}
+
+@section PageJs {
+
+    <!-- DataTables  & Plugins -->
+    <script src="/plugins/datatables/jquery.dataTables.min.js"></script>
+
+    <!-- JS-JS ini juga harus disertakan untuk memfungsikan tombol -->
+    <script src="/plugins/datatables-bs4/js/dataTables.bootstrap4.min.js"></script>
+    <script src="/plugins/datatables-responsive/js/dataTables.responsive.min.js"></script>
+    <script src="/plugins/datatables-responsive/js/responsive.bootstrap4.min.js"></script>
+
+    <!-- SweetAlert2 -->
+    <script src="/plugins/sweetalert2/sweetalert2.min.js"></script>
+
+    <!-- Select2 -->
+    <script src="/plugins/select2/js/select2.full.min.js"></script>
+
+    <!-- Toastr -->
+    <script src="/plugins/toastr/toastr.min.js"></script>
+
+
+    <!-- Moment.js for date formatting -->
+    <script src="/plugins/moment/moment.min.js"></script>
+
+    <script type="text/javascript">
+
+        var currentProductId = null;
+        var currentParameterId = null;
+        var tempProductParameters = [];  // Temporary storage for parameters
+        var productModalSnapshot = null;
+        var parameterModalSnapshot = null;
+        var isProductDirty = false;
+        var isParameterDirty = false;
+        var parameterJustSaved = false;
+        var suppressProductClosePrompt = false;
+        var suppressParameterClosePrompt = false;
+        var suppressProductDirtyTracking = false;
+        var suppressParameterDirtyTracking = false;
+
+        // Configure Toastr
+        toastr.options = {
+            "closeButton": true,
+            "debug": false,
+            "newestOnTop": true,
+            "progressBar": true,
+            "positionClass": "toast-top-right",
+            "preventDuplicates": false,
+            "onclick": null,
+            "showDuration": "300",
+            "hideDuration": "1000",
+            "timeOut": "3000",
+            "extendedTimeOut": "1000",
+            "showEasing": "swing",
+            "hideEasing": "linear",
+            "showMethod": "fadeIn",
+            "hideMethod": "fadeOut"
+        };
+
+        $(document).ready(function () {
+            LoadTable();
+            InitializeSelect2();
+            LoadMasterData();
+            BindUnsavedChangeTracking();
+
+            // Warn if user closes product modal with unsaved changes
+            $('#mdlProd').on('hide.bs.modal', function (e) {
+                if (suppressProductClosePrompt) {
+                    suppressProductClosePrompt = false;
+                    return;
+                }
+
+                if (hasProductModalChanges()) {
+                    e.preventDefault();
+                    Swal.fire({
+                        title: 'Ada perubahan yang belum disimpan',
+                        text: 'Tutup popup tanpa menyimpan perubahan?',
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonText: 'Ya, tutup',
+                        cancelButtonText: 'Batal'
+                    }).then(function (result) {
+                        if (result.isConfirmed) {
+                            suppressProductClosePrompt = true;
+                            $('#mdlProd').modal('hide');
+                        }
+                    });
+                }
+            });
+
+            // Handle modal close - clear temporary parameters
+            $('#mdlProd').on('hidden.bs.modal', function () {
+                console.log('=== mdlProd MODAL CLOSED ===');
+                console.log('Before clear - tempProductParameters length:', tempProductParameters.length);
+                tempProductParameters = [];
+                currentParameterId = null;
+                isProductDirty = false;
+                productModalSnapshot = null;
+                console.log('After clear - tempProductParameters length:', tempProductParameters.length);
+                console.log('=== mdlProd MODAL CLOSED COMPLETE ===');
+            });
+
+            $('#mdlParam').on('shown.bs.modal', function () {
+                parameterJustSaved = false;
+                parameterModalSnapshot = getParameterModalSnapshot();
+            });
+
+            // Warn if user closes parameter modal with unsaved changes
+            $('#mdlParam').on('hide.bs.modal', function (e) {
+                if (suppressParameterClosePrompt) {
+                    suppressParameterClosePrompt = false;
+                    return;
+                }
+
+                if (parameterJustSaved) {
+                    parameterJustSaved = false;
+                    return;
+                }
+
+                if (hasParameterModalChanges()) {
+                    e.preventDefault();
+                    Swal.fire({
+                        title: 'Ada perubahan yang belum disimpan',
+                        text: 'Tutup popup tanpa menyimpan perubahan parameter?',
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonText: 'Ya, tutup',
+                        cancelButtonText: 'Batal'
+                    }).then(function (result) {
+                        if (result.isConfirmed) {
+                            suppressParameterClosePrompt = true;
+                            $('#mdlParam').modal('hide');
+                        }
+                    });
+                }
+            });
+
+            // Handle mdlParam modal close
+            $('#mdlParam').on('hidden.bs.modal', function () {
+                console.log('mdlParam modal closed - resetting currentParameterId');
+                currentParameterId = null;
+                isParameterDirty = false;
+                parameterJustSaved = false;
+                parameterModalSnapshot = null;
+                // Reset dropdowns
+                $('#selParam').val(null).trigger('change');
+                $('#selMethod').val(null).trigger('change');
+                $('#selUnit').val(null).trigger('change');
+                $('#selSpec').val(null).trigger('change');
+            });
+        });
+
+        function BindUnsavedChangeTracking() {
+            $('#mdlProd').on('input change', '#txtProductName, #txtProductCode, #txtNote', function () {
+                if (!suppressProductDirtyTracking) {
+                    isProductDirty = true;
+                }
+            });
+
+            $('#mdlParam').on('change', '#selParam, #selMethod, #selUnit, #selSpec', function () {
+                if (!suppressParameterDirtyTracking) {
+                    isParameterDirty = true;
+                    parameterJustSaved = false;
+                }
+            });
+        }
+
+        function closeProductModal() {
+            suppressProductClosePrompt = false;
+            $('#mdlProd').modal('hide');
+        }
+
+        function SetProductDirty(value) {
+            if (!suppressProductDirtyTracking) {
+                isProductDirty = value;
+            }
+        }
+
+        function SetParameterDirty(value) {
+            if (!suppressParameterDirtyTracking) {
+                isParameterDirty = value;
+            }
+        }
+
+        function getProductModalSnapshot() {
+            return JSON.stringify({
+                productName: ($('#txtProductName').val() || '').trim(),
+                productCode: ($('#txtProductCode').val() || '').trim(),
+                note: ($('#txtNote').val() || '').trim(),
+                parameters: tempProductParameters.map(function (p) {
+                    return {
+                        id: p.id || null,
+                        tempId: p.tempId || null,
+                        productId: p.productId || null,
+                        paramId: p.paramId || null,
+                        methodId: p.methodId || null,
+                        unitId: p.unitId || null,
+                        specId: p.specId || null,
+                        isNew: !!p.isNew,
+                        isDeleted: !!p.isDeleted,
+                        isModified: !!p.isModified
+                    };
+                })
+            });
+        }
+
+        function hasProductModalChanges() {
+            if (productModalSnapshot === null) {
+                return isProductDirty;
+            }
+
+            return productModalSnapshot !== getProductModalSnapshot();
+        }
+
+        function getParameterModalSnapshot() {
+            return JSON.stringify({
+                paramId: $('#selParam').val() || '',
+                methodId: $('#selMethod').val() || '',
+                unitId: $('#selUnit').val() || '',
+                specId: $('#selSpec').val() || ''
+            });
+        }
+
+        function hasParameterModalChanges() {
+            if (parameterModalSnapshot === null) {
+                return isParameterDirty;
+            }
+
+            return parameterModalSnapshot !== getParameterModalSnapshot();
+        }
+
+        // Initialize Select2
+        function InitializeSelect2() {
+            $('#selParam').select2({
+                placeholder: 'Select Parameter',
+                allowClear: true
+            });
+            $('#selMethod').select2({
+                placeholder: 'Select Method',
+                allowClear: true
+            });
+            $('#selUnit').select2({
+                placeholder: 'Select Unit',
+                allowClear: true
+            });
+            $('#selSpec').select2({
+                placeholder: 'Select Specification',
+                allowClear: true
+            });
+        }
+
+        // Load Master Data (Parameter, Method, Unit, Spec)
+        function LoadMasterData() {
+            // Load Parameters
+            $.ajax({
+                url: '/api/Parameter/GetList',
+                type: 'GET',
+                success: function (data) {
+                    let options = '<option></option>';
+                    data.forEach(function (item) {
+                        options += '<option value="' + item.paramId + '">' + item.paramName + '</option>';
+                    });
+                    $('#selParam').html(options);
+                    $('#selParam').select2({ placeholder: 'Select Parameter', allowClear: true });
+                }
+            });
+
+            // Load Methods
+            $.ajax({
+                url: '/api/Method/GetList',
+                type: 'GET',
+                success: function (data) {
+                    let options = '<option></option>';
+                    data.forEach(function (item) {
+                        options += '<option value="' + item.methodId + '">' + item.methodName + '</option>';
+                    });
+                    $('#selMethod').html(options);
+                    $('#selMethod').select2({ placeholder: 'Select Method', allowClear: true });
+                }
+            });
+
+            // Load Units
+            $.ajax({
+                url: '/api/Unit/GetList',
+                type: 'GET',
+                success: function (data) {
+                    let options = '<option></option>';
+                    data.forEach(function (item) {
+                        options += '<option value="' + item.unitId + '">' + item.unitName + '</option>';
+                    });
+                    $('#selUnit').html(options);
+                    $('#selUnit').select2({ placeholder: 'Select Unit', allowClear: true });
+                }
+            });
+
+            // Load Specs
+            $.ajax({
+                url: '/api/Spec/GetList',
+                type: 'GET',
+                success: function (data) {
+                    let options = '<option></option>';
+                    data.forEach(function (item) {
+                        options += '<option value="' + item.specId + '">' + item.specName + '</option>';
+                    });
+                    $('#selSpec').html(options);
+                    $('#selSpec').select2({ placeholder: 'Select Specification', allowClear: true });
+                }
+            });
+        }
+
+        function LoadTable() {
+            $('#table1').DataTable({
+                ajax: {
+                    url: '/api/Product/GetList',
+                    dataSrc: '',
+                    error: function (xhr, status, error) {
+                        console.error('Error loading data:', error);
+                        Swal.fire('Error!', 'Failed to load product list: ' + error, 'error');
+                    }
+                },
+                columns: [
+                    { data: "prdName" },
+                    { data: "prdCode" },
+                    { data: "createdBy" },
+                    {
+                        data: "createdDate",
+                        render: function (data) {
+                            return data ? moment(data).format('YYYY/MMM/DD - HH:mm') : "";
+                        }
+                    },
+                    { data: "modifiedBy" },
+                    {
+                        data: "modifiedDate",
+                        render: function (data) {
+                            return data ? moment(data).format('YYYY/MMM/DD - HH:mm') : "";
+                        }
+                    },
+                    {
+                        data: "prdId",
+                        render: function (data) {
+                            return `
+                                <button class="btn btn-sm btn-primary" onclick="editProduct('${data}')">Edit</button>
+                                <button class="btn btn-sm btn-danger" onclick="deleteProduct('${data}')">Delete</button>
+                            `;
+                        }
+                    }
+                ],
+                destroy: true,
+                serverSide: false
+            });
+        }
+
+        // Load Product Parameters Table (from memory array) - Filter out deleted
+        function LoadProductParameters() {
+            console.log('=== LOADING PRODUCT PARAMETERS INTO TABLE2 ===');
+            console.log('tempProductParameters count:', tempProductParameters.length);
+            console.log('tempProductParameters data:', tempProductParameters);
+
+            if ($.fn.DataTable.isDataTable('#table2')) {
+                let table = $('#table2').DataTable();
+                table.clear();
+
+                if (tempProductParameters && tempProductParameters.length > 0) {
+                    // Filter out deleted parameters
+                    let activeParameters = tempProductParameters.filter(p => !p.isDeleted);
+
+                    console.log('Active parameters count (not deleted):', activeParameters.length);
+
+                    activeParameters.forEach(function (param, index) {
+                        let displayIndex = index;
+                        let actualIndex = tempProductParameters.indexOf(param);
+
+                        // Log for debugging
+                        console.log('Adding row - Index:', actualIndex, 'Param:', param.paramName, param.methodName, param.unitName, param.specName);
+
+                        table.row.add([
+                            param.paramName || '',
+                            param.methodName || '',
+                            param.unitName || '',
+                            param.specName || '',
+                            `<div class="btn-group btn-group-sm" role="group">
+                                <button type="button" class="btn btn-primary" data-index="${actualIndex}" onclick="return editProductParameterHandler(event)" title="Edit" style="padding: 4px 8px;"><i class="fa fa-edit"></i></button>
+                                <button type="button" class="btn btn-danger ml-1" data-index="${actualIndex}" onclick="return deleteProductParameterHandler(event)" title="Delete" style="padding: 4px 8px;"><i class="fa fa-trash"></i></button>
+                            </div>`
+                        ]).draw(false);
+                    });
+                } else {
+                    console.log('No parameters to display');
+                }
+                table.draw();
+                console.log('=== LOADING PRODUCT PARAMETERS COMPLETE ===');
+            }
+        }
+
+        // Event handler for edit button - prevent bubbling
+        function editProductParameterHandler(event) {
+            event.preventDefault();
+            event.stopPropagation();
+
+            let button = event.currentTarget || event.target.closest('button');
+            let index = parseInt(button ? button.getAttribute('data-index') : NaN);
+            console.log('editProductParameterHandler called with index:', index);
+            editProductParameter(index);
+            return false;
+        }
+
+        // Event handler for delete button - prevent bubbling
+        function deleteProductParameterHandler(event) {
+            event.preventDefault();
+            event.stopPropagation();
+
+            let button = event.currentTarget || event.target.closest('button');
+            let index = parseInt(button ? button.getAttribute('data-index') : NaN);
+            console.log('deleteProductParameterHandler called with index:', index);
+            deleteProductParameter(index);
+            return false;
+        }
+
+        // Add new Product
+        function Add() {
+            console.log('=== ADD NEW PRODUCT START ===');
+
+            suppressProductDirtyTracking = true;
+            currentProductId = null;
+            currentParameterId = null;
+            tempProductParameters = [];  // Clear temporary parameters
+            isProductDirty = false;
+            isParameterDirty = false;
+
+            console.log('Cleared all states - tempProductParameters length:', tempProductParameters.length);
+
+            $('#productForm')[0].reset();
+            $('#Id').val('');
+            $('#txtProductName').val('');
+            $('#txtProductCode').val('');
+            $('#txtNote').val('');
+            $('#mdlProductLabel').text('Add Product');
+
+            console.log('Form reset complete');
+
+            // Initialize table2 with EMPTY data
+            if ($.fn.DataTable.isDataTable('#table2')) {
+                $('#table2').DataTable().destroy();
+                console.log('Table2 destroyed');
+            }
+
+            let table2 = $('#table2').DataTable({
+                columns: [
+                    { title: 'Parameter' },
+                    { title: 'Method' },
+                    { title: 'Unit/UoM' },
+                    { title: 'Spec' },
+                    { title: 'Action' }
+                ],
+                paging: false,
+                searching: false,
+                autoWidth: true,
+                responsive: true,
+                columnDefs: [
+                    { targets: 1, width: '55%' },
+                    { targets: 4, width: '60px', orderable: false, searchable: false }
+                ],
+                info: false
+            });
+
+            console.log('Table2 re-initialized');
+
+            // Explicitly clear table data
+            table2.clear().draw();
+            console.log('Table2 explicitly cleared');
+
+            suppressProductDirtyTracking = false;
+            $('#mdlProd').modal('show');
+            console.log('=== ADD NEW PRODUCT END ===');
+        }
+
+        // Edit Product
+        function editProduct(id) {
+            console.log('=== EDIT PRODUCT START ===');
+            console.log('Product ID:', id);
+
+            suppressProductDirtyTracking = true;
+            suppressParameterDirtyTracking = true;
+            currentProductId = id;
+            currentParameterId = null;
+            tempProductParameters = [];  // Clear temporary parameters FIRST
+            isProductDirty = false;
+            isParameterDirty = false;
+
+            console.log('Cleared tempProductParameters');
+
+            $.get('/api/Product/' + id, function (res) {
+                if (res.success) {
+                    let data = res.data;
+                    $('#Id').val(data.prdId);
+                    $('#txtProductName').val(data.prdName);
+                    $('#txtProductCode').val(data.prdCode);
+                    $('#txtNote').val(data.note);
+                    $('#mdlProductLabel').text('Edit Product');
+
+                    console.log('Product data loaded:', data.prdId);
+
+                    // Initialize table2
+                    if ($.fn.DataTable.isDataTable('#table2')) {
+                        $('#table2').DataTable().destroy();
+                    }
+                    let table2 = $('#table2').DataTable({
+                        columns: [
+                            { title: 'Parameter' },
+                            { title: 'Method' },
+                            { title: 'Unit/UoM' },
+                            { title: 'Spec' },
+                            { title: 'Action' }
+                        ],
+                        paging: false,
+                        searching: false,
+                        autoWidth: true,
+                        responsive: true,
+                        columnDefs: [
+                            { targets: 1, width: '55%' },
+                            { targets: 4, width: '60px', orderable: false, searchable: false }
+                        ],
+                        info: false
+                    });
+
+                    // Explicitly clear table data
+                    table2.clear().draw();
+
+                    console.log('Table2 initialized and cleared');
+
+                    // Load existing Product Parameters into memory array with status tracking
+                    $.get('/api/Product/' + id + '/Parameters', function (paramData) {
+                        console.log('=== LOADING PARAMETERS FOR PRODUCT ===');
+                        console.log('Current ProductId:', id);
+                        console.log('Param data received:', paramData);
+
+                        // IMPORTANT: Clear again before assigning to ensure fresh data
+                        tempProductParameters = [];
+
+                        if (paramData && paramData.length > 0) {
+                            tempProductParameters = paramData.map(p => ({
+                                id: p.id,
+                                tempId: null,
+                                productId: p.productId,
+                                paramId: p.paramId,
+                                methodId: p.methodId,
+                                unitId: p.unitId,
+                                specId: p.specId,
+                                paramName: p.paramName,
+                                methodName: p.methodName,
+                                unitName: p.unitName,
+                                specName: p.specName,
+                                isNew: false,        // Parameter dari DB
+                                isDeleted: false,    // Belum didelete
+                                isModified: false    // Belum dimodifikasi
+                            }));
+                            console.log('Mapped ' + tempProductParameters.length + ' parameters');
+                        } else {
+                            console.log('No parameters found for this product');
+                        }
+
+                        console.log('Final tempProductParameters:', tempProductParameters);
+                        LoadProductParameters();
+                        productModalSnapshot = getProductModalSnapshot();
+                        isProductDirty = false;
+                        console.log('=== LOADING PARAMETERS COMPLETE ===');
+                    });
+
+                    $('#mdlProd').modal('show');
+                    console.log('=== EDIT PRODUCT END ===');
+                } else {
+                    Swal.fire('Error!', res.message, 'error');
+                }
+            });
+        }
+
+        // Save Product (Add/Update) + Parameters
+        function save() {
+            let id = $('#Id').val();
+            let prdName = $('#txtProductName').val().trim();
+            let prdCode = $('#txtProductCode').val().trim();
+            let prdNote = $('#txtNote').val().trim();
+
+            // Validation
+            if (!prdName) {
+                toastr.error('Product Name is required!', 'Validation Error');
+                $('#txtProductName').focus();
+                return;
+            }
+
+            if (!prdCode) {
+                toastr.error('Product Code is required!', 'Validation Error');
+                $('#txtProductCode').focus();
+                return;
+            }
+
+            Swal.fire({
+                title: 'Apakah data akan disimpan?',
+                text: 'Pastikan data yang diinput sudah benar.',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonText: 'Ya, simpan',
+                cancelButtonText: 'Batal'
+            }).then((result) => {
+                if (!result.isConfirmed) return;
+
+                let dto = {
+                    prdName: prdName,
+                    prdCode: prdCode,
+                    note: prdNote
+                };
+
+                let url = id ? '/api/Product/' + id : '/api/Product';
+                let type = id ? 'PUT' : 'POST';
+                let successMessage = id ? 'Product updated successfully.' : 'Product added successfully.';
+
+                $.ajax({
+                    url: url,
+                    type: type,
+                    contentType: 'application/json',
+                    data: JSON.stringify(dto),
+                    success: function (res) {
+                        if (res.success) {
+                            // Get the product ID (for new product, use the response or the existing ID)
+                            let productId = id || res.data?.prdId || currentProductId;
+
+                            // If new product, update currentProductId
+                            if (!id) {
+                                currentProductId = productId;
+                            }
+
+                            // Now save all parameters
+                            if (tempProductParameters && tempProductParameters.length > 0) {
+                                SaveAllParameters(productId, successMessage);
+                            } else {
+                                // No parameters to save
+                                isProductDirty = false;
+                                suppressProductClosePrompt = true;
+                                $('#mdlProd').modal('hide');
+                                toastr.success(successMessage, 'Success');
+                                LoadTable();
+                                tempProductParameters = [];
+                            }
+                        } else {
+                            toastr.error(res.message || 'Unexpected response format.', 'Error');
+                        }
+                    },
+                    error: function (xhr) {
+                        // Try to parse error response
+                        let errorMsg = 'Failed to save product.';
+                        if (xhr.responseJSON && xhr.responseJSON.message) {
+                            errorMsg = xhr.responseJSON.message;
+                        } else if (xhr.responseText) {
+                            try {
+                                let errorObj = JSON.parse(xhr.responseText);
+                                errorMsg = errorObj.message || errorObj.title || errorMsg;
+                            } catch (e) {
+                                errorMsg = xhr.responseText;
+                            }
+                        }
+                        toastr.error(errorMsg, 'Error');
+                    }
+                });
+            });
+        }
+
+        // Save all parameters from temporary array
+        function SaveAllParameters(productId, productSuccessMessage) {
+            let newParameters = tempProductParameters.filter(p => p.isNew && !p.isDeleted);           // New parameters to insert
+            let modifiedParameters = tempProductParameters.filter(p => !p.isNew && p.isModified && !p.isDeleted);  // Modified parameters to update
+            let deletedParameters = tempProductParameters.filter(p => !p.isNew && p.isDeleted);    // Old parameters to delete
+
+            let savedCount = 0;
+            let totalToSave = newParameters.length + modifiedParameters.length + deletedParameters.length;
+
+            if (totalToSave === 0) {
+                isProductDirty = false;
+                suppressProductClosePrompt = true;
+                $('#mdlProd').modal('hide');
+                toastr.success(productSuccessMessage, 'Success');
+                LoadTable();
+                tempProductParameters = [];
+                return;
+            }
+
+            // Delete parameters
+            deletedParameters.forEach(function (param) {
+                if (param.id) {
+                    $.ajax({
+                        url: '/api/Product/Parameter/' + param.id,
+                        type: 'DELETE',
+                        success: function (res) {
+                            savedCount++;
+                            if (savedCount === totalToSave) {
+                                FinalizeProductSave(productSuccessMessage);
+                            }
+                        },
+                        error: function (xhr) {
+                            console.error('Error deleting parameter:', xhr);
+                            savedCount++;
+                            if (savedCount === totalToSave) {
+                                FinalizeProductSave(productSuccessMessage);
+                            }
+                        }
+                    });
+                } else {
+                    savedCount++;
+                    if (savedCount === totalToSave) {
+                        FinalizeProductSave(productSuccessMessage);
+                    }
+                }
+            });
+
+            // Save new parameters
+            newParameters.forEach(function (param) {
+                let paramDto = {
+                    productId: productId,
+                    paramId: param.paramId,
+                    methodId: param.methodId,
+                    unitId: param.unitId,
+                    specId: param.specId,
+                    paramName: param.paramName || '',
+                    methodName: param.methodName || '',
+                    unitName: param.unitName || '',
+                    specName: param.specName || ''
+                };
+
+                console.log('Saving new parameter:', JSON.stringify(paramDto));
+
+                $.ajax({
+                    url: '/api/Product/Parameter',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify(paramDto),
+                    success: function (res) {
+                        console.log('Parameter saved successfully:', res);
+                        savedCount++;
+                        if (savedCount === totalToSave) {
+                            FinalizeProductSave(productSuccessMessage);
+                        }
+                    },
+                    error: function (xhr) {
+                        console.error('Error saving parameter:', xhr.status, xhr.statusText);
+                        console.error('Response:', xhr.responseText);
+                        let errorMsg = 'Failed to save parameter';
+                        if (xhr.status === 400) {
+                            try {
+                                let errorObj = JSON.parse(xhr.responseText);
+                                errorMsg = errorObj.message || errorObj.title || 'Bad Request: ' + xhr.responseText;
+                            } catch (e) {
+                                errorMsg = xhr.responseText;
+                            }
+                        } else if (xhr.responseJSON) {
+                            errorMsg = xhr.responseJSON.message || xhr.responseJSON.title || errorMsg;
+                        }
+                        toastr.error(errorMsg, 'Error');
+                        savedCount++;
+                        if (savedCount === totalToSave) {
+                            FinalizeProductSave(productSuccessMessage);
+                        }
+                    }
+                });
+            });
+
+            // Update modified parameters
+            modifiedParameters.forEach(function (param) {
+                if (param.id) {
+                    let paramDto = {
+                        productId: param.productId,
+                        paramId: param.paramId,
+                        methodId: param.methodId,
+                        unitId: param.unitId,
+                        specId: param.specId,
+                        paramName: param.paramName || '',
+                        methodName: param.methodName || '',
+                        unitName: param.unitName || '',
+                        specName: param.specName || ''
+                    };
+
+                    console.log('Updating parameter:', JSON.stringify(paramDto));
+
+                    $.ajax({
+                        url: '/api/Product/Parameter/' + param.id,
+                        type: 'PUT',
+                        contentType: 'application/json',
+                        data: JSON.stringify(paramDto),
+                        success: function (res) {
+                            console.log('Parameter updated successfully:', res);
+                            savedCount++;
+                            if (savedCount === totalToSave) {
+                                FinalizeProductSave(productSuccessMessage);
+                            }
+                        },
+                        error: function (xhr) {
+                            console.error('Error updating parameter:', xhr.status, xhr.statusText);
+                            console.error('Response:', xhr.responseText);
+                            let errorMsg = 'Failed to update parameter';
+                            if (xhr.status === 400) {
+                                try {
+                                    let errorObj = JSON.parse(xhr.responseText);
+                                    errorMsg = errorObj.message || errorObj.title || 'Bad Request: ' + xhr.responseText;
+                                } catch (e) {
+                                    errorMsg = xhr.responseText;
+                                }
+                            } else if (xhr.responseJSON) {
+                                errorMsg = xhr.responseJSON.message || xhr.responseJSON.title || errorMsg;
+                            }
+                            toastr.error(errorMsg, 'Error');
+                            savedCount++;
+                            if (savedCount === totalToSave) {
+                                FinalizeProductSave(productSuccessMessage);
+                            }
+                        }
+                    });
+                }
+            });
+        }
+
+        // Finalize product save and close modal
+        function FinalizeProductSave(successMessage) {
+            suppressProductClosePrompt = true;
+            isProductDirty = false;
+            $('#mdlProd').modal('hide');
+            toastr.success(successMessage + ' All parameters saved.', 'Success');
+            LoadTable();
+            tempProductParameters = [];
+        }
+
+        // Delete Product
+        function deleteProduct(id) {
+            Swal.fire({
+                title: 'Are you sure?',
+                text: "This action cannot be undone!",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: 'Yes, delete it!'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    $.ajax({
+                        url: '/api/Product/' + id,
+                        type: 'DELETE',
+                        success: function (res) {
+                            if (res.success) {
+                                Swal.fire('Deleted!', res.message, 'success');
+                                LoadTable();
+                            } else {
+                                Swal.fire('Error!', res.message || 'Failed to delete product.', 'error');
+                            }
+                        },
+                        error: function (xhr) {
+                            Swal.fire('Error!', xhr.responseText || 'Failed to delete product.', 'error');
+                        }
+                    });
+                }
+            });
+        }
+
+        // ===== Product Parameter Functions (Memory-based) =====
+
+        // Add Product Parameter - Open Modal
+        function AddProductParameter() {
+            currentParameterId = null;
+            suppressParameterDirtyTracking = true;
+
+            // Clear all selections
+            $('#selParam').val(null).select2();
+            $('#selMethod').val(null).select2();
+            $('#selUnit').val(null).select2();
+            $('#selSpec').val(null).select2();
+
+            isParameterDirty = false;
+
+            suppressParameterDirtyTracking = false;
+
+            $('#mdlParam').modal('show');
+        }
+
+        // Edit Product Parameter (from memory array)
+        function editProductParameter(index) {
+            try {
+                console.log('=== EDIT PARAMETER START ===');
+                console.log('Index:', index);
+                console.log('TempProductParameters length:', tempProductParameters.length);
+                console.log('TempProductParameters:', tempProductParameters);
+
+                // Validate index
+                if (index === null || index === undefined || isNaN(index)) {
+                    throw new Error('Invalid index: ' + index);
+                }
+
+                index = parseInt(index);
+
+                if (index < 0 || index >= tempProductParameters.length) {
+                    throw new Error('Index out of range: ' + index);
+                }
+
+                let param = tempProductParameters[index];
+                console.log('Parameter found:', param);
+
+                if (!param) {
+                    throw new Error('Parameter is null or undefined');
+                }
+
+                if (param.isDeleted) {
+                    throw new Error('Parameter has been deleted');
+                }
+
+                currentParameterId = index;
+                suppressParameterDirtyTracking = true;
+                isParameterDirty = false;
+
+                // Step 1: Clear selections
+                console.log('Step 1: Clearing selections...');
+                $('#selParam').val(null);
+                $('#selMethod').val(null);
+                $('#selUnit').val(null);
+                $('#selSpec').val(null);
+
+                // Step 2: Initialize Select2 if not already done
+                if ($('#selParam').data('select2')) {
+                    $('#selParam').select2();
+                    $('#selMethod').select2();
+                    $('#selUnit').select2();
+                    $('#selSpec').select2();
+                }
+
+                // Step 3: Set values
+                console.log('Step 3: Setting values...');
+                if (param.paramId) {
+                    console.log('Setting paramId:', param.paramId);
+                    $('#selParam').val(param.paramId);
+                }
+                if (param.methodId) {
+                    console.log('Setting methodId:', param.methodId);
+                    $('#selMethod').val(param.methodId);
+                }
+                if (param.unitId) {
+                    console.log('Setting unitId:', param.unitId);
+                    $('#selUnit').val(param.unitId);
+                }
+                if (param.specId) {
+                    console.log('Setting specId:', param.specId);
+                    $('#selSpec').val(param.specId);
+                }
+
+                // Step 4: Trigger change for Select2
+                console.log('Step 4: Triggering select2 change...');
+                $('#selParam').trigger('change');
+                $('#selMethod').trigger('change');
+                $('#selUnit').trigger('change');
+                $('#selSpec').trigger('change');
+
+                // Step 5: Show modal
+                console.log('Step 5: Showing modal...');
+                suppressParameterDirtyTracking = false;
+                $('#mdlParam').modal('show');
+                console.log('=== EDIT PARAMETER SUCCESS ===');
+
+            } catch (error) {
+                console.error('ERROR IN EDIT PARAMETER:', error);
+                console.error('Stack:', error.stack);
+                Swal.fire('Error!', 'Failed to edit parameter: ' + error.message, 'error');
+            }
+        }
+
+        // Save Product Parameter (to memory array with status tracking)
+        function SaveProductParameter() {
+            let paramId = $('#selParam').val();
+            let methodId = $('#selMethod').val();
+            let unitId = $('#selUnit').val();
+            let specId = $('#selSpec').val();
+
+            if (!paramId || !methodId || !unitId || !specId) {
+                toastr.warning('All parameter fields are required!', 'Validation Error');
+                return;
+            }
+
+            // Get display names from dropdown options
+            let paramName = $('#selParam option:selected').text();
+            let methodName = $('#selMethod option:selected').text();
+            let unitName = $('#selUnit option:selected').text();
+            let specName = $('#selSpec option:selected').text();
+
+            console.log('SaveProductParameter - Saving with display names:');
+            console.log('paramName:', paramName, 'methodName:', methodName, 'unitName:', unitName, 'specName:', specName);
+
+            // Check if editing existing parameter (currentParameterId is a valid index)
+            if (currentParameterId !== null && currentParameterId >= 0 && currentParameterId < tempProductParameters.length) {
+                // Edit existing parameter in memory array
+                let param = tempProductParameters[currentParameterId];
+
+                // Check if values changed
+                let isChanged = param.paramId !== paramId || 
+                               param.methodId !== methodId || 
+                               param.unitId !== unitId || 
+                               param.specId !== specId;
+
+                tempProductParameters[currentParameterId] = {
+                    ...tempProductParameters[currentParameterId],
+                    paramId: paramId,
+                    methodId: methodId,
+                    unitId: unitId,
+                    specId: specId,
+                    paramName: paramName,
+                    methodName: methodName,
+                    unitName: unitName,
+                    specName: specName,
+                    isModified: isChanged || tempProductParameters[currentParameterId].isModified
+                };
+
+                currentParameterId = null;
+            } else {
+                // Add new parameter to memory array
+                tempProductParameters.push({
+                    id: null,
+                    tempId: 'temp_' + Date.now(),
+                    productId: currentProductId,
+                    paramId: paramId,
+                    methodId: methodId,
+                    unitId: unitId,
+                    specId: specId,
+                    paramName: paramName,
+                    methodName: methodName,
+                    unitName: unitName,
+                    specName: specName,
+                    isNew: true,
+                    isDeleted: false,
+                    isModified: false
+                });
+            }
+
+            isProductDirty = true;
+            isParameterDirty = false;
+
+            // Update table2 dengan data dari memory
+            LoadProductParameters();
+
+            parameterJustSaved = true;
+
+            // Clear dropdown values for next input
+            console.log('Clearing dropdown values...');
+            suppressParameterDirtyTracking = true;
+            $('#selParam').val(null).trigger('change');
+            $('#selMethod').val(null).trigger('change');
+            $('#selUnit').val(null).trigger('change');
+            $('#selSpec').val(null).trigger('change');
+            suppressParameterDirtyTracking = false;
+            parameterModalSnapshot = getParameterModalSnapshot();
+            isParameterDirty = false;
+
+            // Focus ke dropdown pertama untuk UX yang lebih baik
+            $('#mdlParam').modal('hide');
+        }
+
+        // Delete Product Parameter (soft-delete in memory - mark as deleted)
+        function deleteProductParameter(index) {
+            try {
+                console.log('=== DELETE PARAMETER START ===');
+                console.log('Index:', index);
+
+                if (index === null || index === undefined || isNaN(index)) {
+                    throw new Error('Invalid index');
+                }
+
+                index = parseInt(index);
+
+                if (index < 0 || index >= tempProductParameters.length) {
+                    throw new Error('Index out of range');
+                }
+
+                let param = tempProductParameters[index];
+                console.log('Parameter to delete:', param);
+
+                if (!param) {
+                    throw new Error('Parameter not found');
+                }
+
+                Swal.fire({
+                    title: 'Delete Parameter?',
+                    text: param.isNew ? "This parameter will be removed from list!" : "Parameter will be deleted from database when you save!",
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#d33',
+                    cancelButtonColor: '#3085d6',
+                    confirmButtonText: 'Yes, delete it!'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        console.log('Marking parameter as deleted...');
+                        // Soft-delete: mark parameter as deleted, don't remove from array
+                        tempProductParameters[index].isDeleted = true;
+                        isProductDirty = true;
+
+                        LoadProductParameters();
+                        Swal.fire('Deleted!', 
+                            param.isNew ? 'Parameter removed from list.' : 'Parameter marked for deletion. Click Save Product to confirm.',
+                            'success');
+                        console.log('=== DELETE PARAMETER SUCCESS ===');
+                    }
+                });
+
+            } catch (error) {
+                console.error('ERROR IN DELETE PARAMETER:', error);
+                Swal.fire('Error!', 'Failed to delete parameter: ' + error.message, 'error');
+            }
+        }
+
+    </script>
+
+}
+
+<section class="content-header">
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-md-12">
+                <h1 class="card-title">List of Product</h1>
+            </div>
+        </div>
+    </div>
+
+</section>
+
+<section class="content">
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-12">
+                <div class="card card-warning card-outline">
+                    <div class="card-body">
+
+                        <div class="row">
+                            <div class="col-md-10">
+                                <button type="button" class="btn btn-success btn-sm" data-toggle="modal" onclick="Add()">
+                                    Add new Product
+                                </button>
+
+                            </div>
+
+                            <br />
+                            <br />
+
+                        </div>
+
+                        <table id="table1" class="table table-bordered table-striped" style="width: 100%">
+                            <thead>
+                                <tr>
+                                    <th>
+                                        Product Name
+                                    </th>
+                                    <th>
+                                        Product Code
+                                    </th>
+
+                                    <th>
+                                        Created By
+                                    </th>
+                                    <th>
+                                        Created Date
+                                    </th>
+
+                                    <th>
+                                        Modified By
+                                    </th>
+                                    <th>
+                                        Modified Date
+                                    </th>
+
+                                    <th>
+                                        Action
+                                    </th>
+                                </tr>
+                            </thead>
+
+                            <tbody></tbody>
+
+                        </table>
+
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Modal Add/Edit Buyer -->
+    <div class="modal fade" id="mdlProd" tabindex="-1" role="dialog" aria-labelledby="mdlProductLabel" aria-hidden="true" data-backdrop="static" data-keyboard="false">
+        <div class="modal-dialog modal-lg" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="mdlProductLabel">Add Product</h5>
+                    <button type="button" class="close" aria-label="Close" onclick="closeProductModal()">
+                        <span>&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <form id="productForm">
+                        <div class="row">
+                            <div class="col-md-12">
+                                <input type="hidden" name="prdId" id="Id" value="" />
+                                <div class="form-group">
+                                    <label for="txtProductName">Product Name</label>
+                                    <input type="text" class="form-control" id="txtProductName" placeholder="Enter Product Name" name="prdName" required />
+                                    <div class="invalid-feedback">
+                                        Product Name is required
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="txtProductCode">Product Code</label>
+                                    <input type="text" class="form-control" id="txtProductCode" placeholder="Enter Product Code" name="prdCode" required />
+                                    <div class="invalid-feedback">
+                                        Product Code is required
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label for="txtNote">
+                                        Product Note
+                                    </label>
+                                    <input type="text" class="form-control" id="txtNote" placeholder="Product Note" name="note">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <button type="button" id="btnAddParam" class="btn btn-outline-info"
+                                        title="Open Popup to insert your request to table"
+                                        onclick="AddProductParameter()">
+                                    Add Product Parameter
+                                </button>
+                            </div>
+                        </div>
+                        <br />
+
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="card card-primary">
+                                    <div class="card-header">
+                                        <h4 class="card-title">Details of Parameter</h4>
+                                    </div>
+                                    <div class="card-body">
+                                        <table id="table2" class="table table-bordered table-striped" style="width: 100%">
+                                            <thead>
+                                                <tr>
+                                                    <th>
+                                                        Parameter
+                                                    </th>
+                                                    <th>
+                                                        Method
+                                                    </th>
+                                                    <th>
+                                                        Unit/UoM
+                                                    </th>
+                                                    <th>
+                                                        Spec
+                                                    </th>
+                                                    <th>
+                                                        Action
+                                                    </th>
+                                                </tr>
+                                            </thead>
+                                        </table>
+                                    </div><!-- card-body -->
+
+@*                                     <div class="card-footer">
+                                        <button id="btnSave"
+                                                class="btn btn-success"
+                                                data-balloon-pos="up"
+                                                onclick="return doSubmit(); return false;">
+                                            Submit
+                                        </button>
+
+                                    </div>
+ *@
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeProductModal()">Close</button>
+                    <button type="button" class="btn btn-primary" onclick="save()">Save</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Parameter -->
+    <div class="modal fade" id="mdlParam" data-backdrop="static" data-keyboard="false">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content bg-info">
+                <div class="modal-header">
+                    <h4 class="modal-title">Insert Parameter Product</h4>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="selParam">Parameter</label>
+                                <select id="selParam" class="form-control select2" style="width: 100%" name="paramName" required>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="selMethod">Method</label>
+                                <select id="selMethod" class="form-control select2" style="width: 100%" name="methodName" required>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="selUnit">Unit</label>
+                                <select id="selUnit" class="form-control select2" style="width: 100%" name="unitName" required>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="selSpec">Specification</label>
+                                <select id="selSpec" class="form-control select2" style="width: 100%" name="specName" required>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-primary" onclick="SaveProductParameter()">Insert to table</button>
+                </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+</section>
